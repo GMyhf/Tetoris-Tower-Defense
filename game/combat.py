@@ -349,6 +349,11 @@ class Combat:
                 self.shocks.append((m.x, m.y, 0.55, 0.55))
 
         self.hp = max(0, self.hp - dmg)
+        # 攻击核心时画一道线：远程怪是隔空射击，没有这提示看起来就像"卡住了不动"
+        ccx = C.CORE_X + C.CORE_W / 2.0
+        ccy = C.CORE_Y + C.CORE_H / 2.0
+        self.beams.append((m.x, m.y - 0.5, ccx, ccy - 0.6, 0.18,
+                           C.MONSTER_COLOR.get(m.kind, (255, 120, 120))))
         if self.hp <= 0:
             self.state = "lost"
 

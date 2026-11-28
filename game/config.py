@@ -63,7 +63,7 @@ STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
 MONSTER = {
     "walk":   {"hp": 40, "speed": 2.4, "dmg": 6, "cd": 1.0, "gold": 12},
     "fly":    {"hp": 28, "speed": 4.6, "dmg": 6, "cd": 1.0, "gold": 15},
-    "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 8},
+    "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 6},
     # Boss：又大又慢又肉，一格挡住它根本不够看
     # 装甲怪：皮厚、慢，对低阶塔有减伤——逼玩家后期换高级塔
     "armor":  {"hp": 95, "speed": 1.7, "dmg": 10, "cd": 1.2, "gold": 26},
