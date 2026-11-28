@@ -325,6 +325,27 @@ def test_catapult():
     check("范围外不会被溅射", far.hp == hp0[2], f"{far.hp:.0f}")
     check("落点会生成扬尘特效", len(c.blasts) >= 1, f"{len(c.blasts)}")
 
+    # 打飞行怪：怪在半空被打死后，石头要落到地面才爆，不能飘在空中炸
+    b2 = Board()
+    b2.blocks[(19, 16)] = {"kind": "catapult", "star": 1, "pid": 0}
+    c2 = Combat(b2)
+    fly = Monster("fly", 24.0, 8.0)
+    c2.monsters = [fly]
+    for _ in range(30):
+        c2.update(1 / 60)
+    check("投石会朝飞行怪开火", len(c2.shells) == 1, f"{len(c2.shells)}")
+
+    fly.hp = 0
+    fly.alive = False
+    blast_y = None
+    for _ in range(200):
+        c2.update(1 / 60)
+        if c2.blasts:
+            blast_y = c2.blasts[-1][1]
+            break
+    check("飞行目标死后石头落到地面才爆",
+          blast_y is not None and abs(blast_y - 19.0) < 0.01, f"blast_y={blast_y}")
+
 
 if __name__ == "__main__":
     test_rules()

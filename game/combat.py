@@ -471,9 +471,14 @@ class Combat:
         for sh in self.shells:
             sh["t"] += dt
             tgt = sh.get("target")
-            if tgt is not None and tgt.alive:
-                # 目标还在走，落点跟着它走，否则石头会砸在它走过的空地上
-                sh["tx"], sh["ty"] = tgt.x, tgt.y
+            if tgt is not None:
+                if tgt.alive:
+                    # 目标还在走，落点跟着它走
+                    sh["tx"], sh["ty"] = tgt.x, tgt.y
+                else:
+                    # 目标飞在半空就死了 —— 石头不会凭空炸，继续落到地面上
+                    sh["tx"] = tgt.x
+                    sh["ty"] = 19.0
             k = min(1.0, sh["t"] / sh["dur"])
             if k >= 1.0:
                 self._catapult_impact(sh)
