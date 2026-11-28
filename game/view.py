@@ -1,4 +1,4 @@
-﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -1147,8 +1147,21 @@ def draw_enrage(surf, life, total=2.2):
     surf.blit(text_layer, band.topleft)
 
 
-def draw_pause(surf, cursor):
-    """暂停遮罩 + 菜单。"""
+def _pause_panel():
+    panel = pygame.Rect(0, 0, 360, 252)
+    panel.center = (C.WIDTH // 2, C.HEIGHT // 2)
+    return panel
+
+
+def pause_rects():
+    """暂停菜单两项的点击区域（和绘制用的是同一套几何）。"""
+    panel = _pause_panel()
+    return [pygame.Rect(panel.x + 28, panel.y + 94 + i * 48,
+                        panel.width - 56, 38) for i in range(2)]
+
+
+def draw_pause(surf, cursor, hover=None):
+    """暂停遮罩 + 菜单。支持键盘光标和鼠标悬停两种高亮。"""
     mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
     mask.fill((6, 8, 14, 200))
     surf.blit(mask, (0, 0))
@@ -1173,7 +1186,7 @@ def draw_pause(surf, cursor):
              (255, 236, 170) if i == cursor else C.TEXT_DIM,
              bold=(i == cursor), align="center")
 
-    text(surf, "↑↓ 选择　回车确认　ESC 继续", (panel.centerx, panel.bottom - 40), 14,
+    text(surf, "↑↓ / 鼠标 选择　回车 / 左键 确认　ESC 继续", (panel.centerx, panel.bottom - 40), 14,
          C.TEXT_DIM, align="center")
 
 
