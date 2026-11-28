@@ -236,39 +236,39 @@ class Board:
                                    "rot": getattr(piece, "rot", 0)}
 
     def merge_target(self, cells, ax, ay, kind=None):
-        """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**才能合体。
+        """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**，且完全覆盖那一块。
 
-        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有**同类型**的已有方块，
-        并且这些格子：
-          · 全部属于**同一块**已放置的方块（不能是几块拼出来的形似轮廓）
-          · 正好覆盖那一块的全部格子（不能只盖住它的一半）
-        合体时方块消失，被覆盖的每一格全部升星。
+        偏移量不能写死成"方块高度" —— S/Z 这种带缺口的形状落下来会咬进下方凹槽，
+        实际偏移比高度小。所以这里把 1..高度 的偏移都试一遍，
+        找到"整块每一格都正好盖住同一块方块的格子"的那个偏移。
         """
-        h = max(dy for _, dy in cells) + 1
         if kind is None:
             return None
 
-        below = []
-        pids = set()
-        for dx, dy in cells:
-            t = (ax + dx, ay + dy + h)
-            info = self.blocks.get(t)
-            if info is None:
-                return None
-            if info["kind"] != kind:
-                return None
-            if info["star"] >= C.STAR_MAX:
-                return None
-            pids.add(info.get("pid"))
-            below.append(t)
+        h = max(dy for _, dy in cells) + 1
+        for off in range(1, h + 1):
+            below = []
+            pids = set()
+            ok = True
+            for dx, dy in cells:
+                t = (ax + dx, ay + dy + off)
+                info = self.blocks.get(t)
+                if info is None or info["kind"] != kind:
+                    ok = False
+                    break
+                pids.add(info.get("pid"))
+                below.append(t)
+            if not ok or len(pids) != 1:
+                continue
 
-        if len(pids) != 1:
-            return None                      # 几块拼出来的轮廓，不算合体
-        pid = next(iter(pids))
-        if sum(1 for v in self.blocks.values() if v.get("pid") == pid) != len(cells):
-            return None                      # 只盖住那一块的一部分，也不算
+            pid = next(iter(pids))
+            if sum(1 for v in self.blocks.values() if v.get("pid") == pid) != len(cells):
+                continue                      # 只盖住那一块的一部分，不算
+            if any(self.blocks[t]["star"] >= C.STAR_MAX for t in below):
+                continue                      # 已经满星
+            return below
 
-        return below
+        return None
 
     def upgrade(self, cells):
         """被合体覆盖的格子全部升星。"""

@@ -152,6 +152,19 @@ def test_rules():
     r5 = b.simulate_landing(o, 20, 0, "rifle")
     check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
 
+    # 13d. 全部 7 种形状 × 所有朝向，同形状叠同形状都必须能合体
+    #      （S/Z 这类带缺口的形状会咬合进凹槽，偏移量不等于方块高度）
+    fails = []
+    for name, variants in pieces.VARIANTS.items():
+        for vi, cs in enumerate(variants):
+            bb = Board()
+            r1 = bb.simulate_landing(cs, 19, 0, "frost")
+            bb.place(pieces.Piece(name, cs, "frost"), r1["x"], r1["y"])
+            r2 = bb.simulate_landing(cs, 19, 0, "frost")
+            if not r2.get("merge"):
+                fails.append(f"{name}{vi}")
+    check("所有形状同形状叠放都能合体", not fails, f"不合体: {fails}")
+
     # 15. 落位不会自己横移：任何情况下 x 都必须等于玩家选的列
     b = Board()
     for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
