@@ -1,4 +1,4 @@
-"""无窗口自检：验证规则逻辑 + 生成截图。
+﻿"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -264,6 +264,7 @@ def test_input():
     from main import Game
 
     g = Game(seed=3, sandbox=True)
+    g.start_game()          # 跳过开始界面
     keys = [pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN,
             pygame.K_SPACE, pygame.K_RETURN]
     err = None
@@ -290,6 +291,7 @@ def test_input():
 
     # 数字键 1/2/3 直接购买
     game = Game(seed=11, sandbox=True)
+    game.start_game()
     want = game.choices[1]["piece"].kind
     pygame.event.post(pygame.event.Event(
         pygame.KEYDOWN, {"key": pygame.K_2, "mod": 0, "unicode": "2"}))

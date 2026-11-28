@@ -890,6 +890,62 @@ def _baseline_text(surf, s, x, baseline, size, color, bold=False):
     return img.get_width()
 
 
+def draw_title(surf, t):
+    """开始界面：标题 + 飘落的方块装饰 + 开始提示。"""
+    surf.fill(C.BG)
+
+    # 背景网格
+    for x in range(0, C.WIDTH, C.CELL):
+        pygame.draw.line(surf, (22, 26, 36), (x, 0), (x, C.HEIGHT))
+    for y in range(0, C.HEIGHT, C.CELL):
+        pygame.draw.line(surf, (22, 26, 36), (0, y), (C.WIDTH, y))
+
+    # 飘落的方块（纯装饰，用时间算位置，不存状态）
+    kinds = list(C.KIND_COLOR.keys())
+    shapes = [
+        [(0, 0), (1, 0), (0, 1), (1, 1)],
+        [(0, 0), (0, 1), (0, 2), (0, 3)],
+        [(1, 0), (0, 1), (1, 1), (2, 1)],
+        [(0, 0), (1, 0), (1, 1), (2, 1)],
+    ]
+    for i in range(9):
+        speed = 26 + (i % 4) * 12
+        px = (60 + i * 137) % (C.WIDTH - 80) + 20
+        py = (t * speed + i * 97) % (C.HEIGHT + 160) - 80
+        shape = shapes[i % len(shapes)]
+        col = C.KIND_COLOR[kinds[i % len(kinds)]]
+        alpha = 45 + (i % 3) * 18
+        lay = pygame.Surface((C.CELL * 4, C.CELL * 4), pygame.SRCALPHA)
+        for dx, dy in shape:
+            pygame.draw.rect(lay, col + (alpha,),
+                             (dx * C.CELL, dy * C.CELL, C.CELL - 2, C.CELL - 2),
+                             border_radius=4)
+        surf.blit(lay, (px, py))
+
+    # 压暗，让文字更清楚
+    mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
+    mask.fill((8, 10, 16, 150))
+    surf.blit(mask, (0, 0))
+
+    _glow_text(surf, "塔防俄罗斯方块", (C.WIDTH // 2, 232), 64,
+               (255, 244, 220), (150, 90, 10))
+    _glow_text(surf, "T E T R I S   ×   T O W E R   D E F E N S E",
+               (C.WIDTH // 2, 296), 20, (150, 162, 188), (10, 20, 40))
+
+    if int(t * 1.8) % 2 == 0:
+        text(surf, "按 空格 开始", (C.WIDTH // 2, 400), 26, (255, 236, 170),
+             bold=True, align="center")
+
+    text(surf, "↑↓ 选块　1/2/3 购买　← → 移动　↑ 旋转　空格 落底",
+         (C.WIDTH // 2, 470), 16, C.TEXT_DIM, align="center")
+    text(surf, "守住 20 波，第 10 与第 20 波是 Boss", (C.WIDTH // 2, 496), 16,
+         C.TEXT_DIM, align="center")
+    text(surf, "ESC 退出", (C.WIDTH // 2, C.HEIGHT - 48), 15, (110, 118, 136),
+         align="center")
+    text(surf, "计算概论B 课程大作业", (C.WIDTH - 24, C.HEIGHT - 40), 14,
+         (90, 98, 116), align="right")
+
+
 def draw_hud(surf, state):
     # 金币
     text(surf, "金币", (24, 24), 15, C.TEXT_DIM)

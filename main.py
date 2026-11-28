@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -61,6 +61,8 @@ class Game:
         self.debris = []
 
         self.running = True
+        self.scene = "title"         # title = 开始界面；game = 正式游玩
+        self.title_t = 0.0
         self.rot_flash = 0.0
         self.time = 0.0
         self.phase = "pick"          # pick = 三选一；fall = 方块在下落
@@ -74,6 +76,7 @@ class Game:
 
         if start_wave:
             self.combat.skip_to(start_wave, prep)
+            self.scene = "game"      # 调试快进时不看开始界面
 
     # ==================================================================
     # 三选一
@@ -371,6 +374,11 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+            elif event.type == pygame.KEYDOWN and self.scene == "title":
+                if event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self.start_game()
+                elif event.key == pygame.K_ESCAPE:
+                    self.running = False
             elif event.type == pygame.KEYDOWN:
                 # 只用方向键和空格，不绑任何字母键（避免被输入法吞掉）
                 if event.key == pygame.K_ESCAPE:
@@ -415,12 +423,20 @@ class Game:
                 if event.key == pygame.K_DOWN:
                     self.soft_drop = False
 
+    def start_game(self):
+        self.reset()
+        self.scene = "game"
+
     def run(self):
         while self.running:
             dt = self.clock.tick(60) / 1000.0
             self.handle_events()
-            self.update(dt)
-            self.draw()
+            if self.scene == "title":
+                self.title_t += dt
+                view.draw_title(self.screen, self.title_t)
+            else:
+                self.update(dt)
+                self.draw()
             pygame.display.flip()
         pygame.quit()
 
