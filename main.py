@@ -53,6 +53,8 @@ class Game:
         self.floaters = []
         self.toast = None
         self.toast_timer = 0.0
+        self.enrage_banner = 0.0     # "怪物暴走！"横幅剩余时间
+        self.prev_enraged = False
 
         # 统计（原型阶段用来肉眼验证规则是否正确）
         self.placed = 0
@@ -394,6 +396,13 @@ class Game:
             if self.toast_timer <= 0:
                 self.toast = None
 
+        # 本波超时 → 屏幕中间飘一行"怪物暴走！"
+        if self.combat.enraged and not self.prev_enraged:
+            self.enrage_banner = 2.2
+        self.prev_enraged = self.combat.enraged
+        if self.enrage_banner > 0:
+            self.enrage_banner -= dt
+
     # ==================================================================
     # 绘制
     # ==================================================================
@@ -443,6 +452,9 @@ class Game:
                      if self.phase == "pick" else
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    右键拆除    ESC 暂停"),
         })
+
+        if self.enrage_banner > 0:
+            view.draw_enrage(self.screen, self.enrage_banner)
 
         if self.paused:
             view.draw_pause(self.screen, self.pause_cursor)

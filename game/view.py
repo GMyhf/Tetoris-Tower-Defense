@@ -964,6 +964,27 @@ def draw_hover(surf, board, cell):
         pygame.draw.rect(surf, (255, 120, 120), rect, 2)
 
 
+def draw_enrage(surf, life, total=2.2):
+    """本波超时：屏幕正中飘出"怪物暴走！"。"""
+    k = 1.0 - max(0.0, life) / total          # 0 -> 1
+    fade = min(1.0, life / 0.5)               # 最后 0.5 秒淡出
+    size = int(58 * (1.0 + 0.22 * min(1.0, k * 3)))
+
+    lay = pygame.Surface((C.WIDTH, 220), pygame.SRCALPHA)
+    _glow_text(lay, "怪物暴走！", (C.WIDTH // 2, 96), size, (255, 96, 96), (110, 0, 0))
+    _glow_text(lay, "本波时间耗尽 · 无视地形直冲核心", (C.WIDTH // 2, 168), 18,
+               (255, 200, 200), (80, 0, 0))
+    lay.set_alpha(int(255 * fade))
+    surf.blit(lay, (0, C.HEIGHT // 2 - 110))
+
+    # 一圈红闪，让"暴走"更有冲击
+    if life > total * 0.55:
+        a = int(90 * (life - total * 0.55) / (total * 0.45))
+        flash = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
+        flash.fill((180, 20, 20, a))
+        surf.blit(flash, (0, 0))
+
+
 def draw_pause(surf, cursor):
     """暂停遮罩 + 菜单。"""
     mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
@@ -1034,7 +1055,7 @@ def draw_hud(surf, state):
         if combat.state == "wave":
             t = max(0.0, combat.wave_timer)
             col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT)
-            val = "狂怒！" if combat.enraged else f"{int(t)}s"
+            val = "暴走！" if combat.enraged else f"{int(t)}s"
             _baseline_text(surf, "本波剩余", label_x, box.y + 130, 14, C.TEXT_DIM)
             _baseline_text(surf, val, value_x, box.y + 130, 18, col, bold=True)
         elif combat.state == "cleared":
