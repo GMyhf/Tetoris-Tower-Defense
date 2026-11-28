@@ -32,6 +32,11 @@ class Game:
         pygame.display.set_caption("塔防俄罗斯方块 · 原型 v0.1")
         self.clock = pygame.time.Clock()
         pygame.key.set_repeat(170, 55)
+        # 关掉文本输入：否则中文输入法会抢走按键（表现为"按了没反应/之后全失灵"）
+        try:
+            pygame.key.stop_text_input()
+        except Exception:
+            pass
 
         self.rng = random.Random(seed)
         self.board = Board()
@@ -324,15 +329,12 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_ESCAPE, pygame.K_q):
+                # 只用方向键和空格，不绑任何字母键（避免被输入法吞掉）
+                if event.key == pygame.K_ESCAPE:
                     self.running = False
-                elif event.key == pygame.K_r:
-                    if self.combat.state in ("lost", "won"):
-                        self.reset()
-                    else:
-                        self.rotate(True)
                 elif self.combat.state in ("lost", "won"):
-                    continue
+                    if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
+                        self.reset()
                 elif event.key == pygame.K_LEFT:
                     self.move(-1)
                 elif event.key == pygame.K_RIGHT:
@@ -341,8 +343,6 @@ class Game:
                     self.soft_drop = True
                 elif event.key == pygame.K_UP:
                     self.rotate(True)
-                elif event.key == pygame.K_z:
-                    self.rotate(False)
                 elif event.key == pygame.K_SPACE:
                     self.hard_drop()
             elif event.type == pygame.KEYUP:

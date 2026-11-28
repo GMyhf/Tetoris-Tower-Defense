@@ -611,7 +611,7 @@ def draw_hud(surf, state):
              C.KIND_COLOR[nxt.kind], align="right")
 
     # 底部操作提示
-    hint = "← → 移动    ↑ / R 顺时针旋转    Z 逆时针    ↓ 加速    空格 落底    ESC 退出"
+    hint = "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"
     rect = text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")
     # 提示条背景压在画面最下方，不遮建造区
     panel = rect.inflate(28, 12)
@@ -642,5 +642,5 @@ def draw_hud(surf, state):
             big, sub, col = "守住全部波次", f"共 {combat.wave} 波", (120, 230, 150)
         text(surf, big, (C.WIDTH // 2, C.HEIGHT // 2 - 60), 44, col, bold=True, align="center")
         text(surf, sub, (C.WIDTH // 2, C.HEIGHT // 2), 20, C.TEXT, align="center")
-        text(surf, "按 R 重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 40), 18,
+        text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 40), 18,
              C.TEXT_DIM, align="center")

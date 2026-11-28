@@ -247,8 +247,8 @@ def test_input():
     from main import Game
 
     g = Game(seed=3, sandbox=True)
-    keys = [pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_z,
-            pygame.K_r, pygame.K_SPACE, pygame.K_DOWN]
+    keys = [pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN,
+            pygame.K_SPACE, pygame.K_RETURN]
     err = None
     try:
         for i in range(700):
@@ -261,13 +261,13 @@ def test_input():
         import traceback
         traceback.print_exc()
         err = exc
-    check("按遍所有键（含 R 旋转）不崩溃", err is None, str(err))
+    check("按遍所有键（全方向键操作）不崩溃", err is None, str(err))
 
     # 单独验证一次旋转
     game = Game(seed=5, sandbox=True)
     before = game.piece.cells
     ok = game.rotate(True)
-    check("R 键调用的 rotate() 能改变形状",
+    check("↑ 键调用的 rotate() 能改变形状",
           ok and game.piece.cells != before, f"rot={game.piece.rot}")
 
     pygame.quit()
