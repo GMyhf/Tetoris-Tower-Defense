@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -769,7 +769,7 @@ def draw_boss_warning(surf, t, wave=None):
     glow_rgb = (150, 96, 10) if final else (140, 10, 10)
     warn_col = (255, 226, 130) if final else (255, int(120 + 100 * (0.5 + 0.5 * math.sin(t * 5.0))), 120)
 
-    w = C.WIDTH - 260          # 不遮住右边的商店
+    w = C.WIDTH                # 铺满整屏，文字严格居中
     top, height = 212, 152
     band = pygame.Rect(0, top, w, height)
     pulse = 0.5 + 0.5 * math.sin(t * 5.0)
@@ -1083,7 +1083,7 @@ def draw_enrage(surf, life, total=2.2):
     """本波超时：和 Boss 预警同一套横幅样式，只是换成暴走的红色主题。"""
     k = 1.0 - max(0.0, life) / total          # 0 -> 1
     fade = min(1.0, life / 0.45)              # 最后 0.45 秒淡出
-    w = C.WIDTH - 260
+    w = C.WIDTH                # 铺满整屏，文字严格居中
     top, height = 212, 150
     # 出现时从上方滑入一点点，收尾时再滑出
     slide = int(-26 * max(0.0, 1.0 - k * 8.0)) - int(22 * max(0.0, 1.0 - fade * 3.0))
