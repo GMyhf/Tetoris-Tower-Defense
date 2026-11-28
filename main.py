@@ -95,10 +95,9 @@ class Game:
 
     def _settle(self):
         p = self.piece
-        # 真·落位：可能因为重心失衡而滑落到相邻列，也可能正好合体
+        # 落位：落到哪儿算哪儿（不再自动滑落）
         res = self.board.simulate_landing(p.cells, p.x, p.y, p.kind)
         ok, reason = res["ok"], res["reason"]
-        slid = res["slid"]
         merge = res.get("merge")
         p.x, p.y = res["x"], res["y"]
         cost = C.COST[p.kind]
@@ -116,8 +115,6 @@ class Game:
             plan = res.get("collapse") or set()
             if plan:
                 self._start_collapse(plan)
-            elif slid:
-                self._float("滑落", p, (255, 170, 60))
             elif not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
         else:

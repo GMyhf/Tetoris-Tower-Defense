@@ -187,56 +187,26 @@ class Board:
         return self.check_final(cells, ax, ay)
 
     def simulate_landing(self, cells, ax, ay=0, kind=None):
-        """真·落位：下落 → 站不稳就往倾倒方向滑一格 → 再下落，直到站稳。
+        """落位：从当前位置受重力下落，落到哪儿算哪儿。
 
-        这一条是必须的。否则会出现"方块右臂正好架在核心/柱子的一角上，
-        于是卡在半空被判定倾倒"这种反物理的情况 —— 现实中它会翻倒落地。
+        **不做滑落补偿** —— 方块不会自己横着挪位置。
+        站不住就直接判定失败（倾倒），预览会提前把站不住的格子标红。
         """
-        x = ax
-        x = ax
-        y = ay
-        visited = {ax}          # 记录滑过的列，防止来回横跳把循环跑满
-        for _ in range(48):
-            y = self.landing_y(cells, x, ay)
+        y = self.landing_y(cells, ax, ay)
 
-            # 合体优先：方块正好完全覆盖在已有方块上时，它不会占位置，
-            # 而是让下方那组格子升星。所以不需要做稳定性判定。
-            merged = self.merge_target(cells, x, y, kind) if y <= C.GROUND_ROW else None
-            if merged:
-                return {"x": x, "y": y, "ok": True, "reason": "",
-                        "slid": x != ax, "merge": merged}
+        # 合体优先：方块完全叠合在同样的方块上时不占位置，改让下方升星。
+        merged = self.merge_target(cells, ax, y, kind) if y <= C.GROUND_ROW else None
+        if merged:
+            return {"x": ax, "y": y, "ok": True, "reason": "",
+                    "slid": False, "merge": merged}
 
-            ok, reason = self.check_final(cells, x, y)
-            if ok:
-                pts = [(x + dx, y + dy) for dx, dy in cells]
-                plan = self.collapse_plan(pts)
-                return {"x": x, "y": y, "ok": True, "reason": "", "slid": x != ax,
-                        "collapse": plan}
-            if reason != "倾倒":
-                return {"x": x, "y": y, "ok": False, "reason": reason, "slid": x != ax}
+        ok, reason = self.check_final(cells, ax, y)
+        if not ok:
+            return {"x": ax, "y": y, "ok": False, "reason": reason, "slid": False}
 
-            # 倾倒：先看它往哪边翻，然后滑一格
-            pts = [(x + dx, y + dy) for dx, dy in cells]
-            sups = self.supports_of(pts)
-            if not sups:
-                return {"x": x, "y": y, "ok": False, "reason": "越界", "slid": x != ax}
-            com = sum(px + 0.5 for px, _ in pts) / len(pts)
-            lo = min(px for px, _ in sups)
-            hi = max(px for px, _ in sups) + 1
-            step = -1 if com < lo else 1
-            nx = x + step
-            if any(not self.in_build(nx + dx) for dx, _ in cells):
-                return {"x": x, "y": y, "ok": False, "reason": "越界", "slid": True}
-            if nx in visited:
-                # 左右横跳：两边都站不住，判定倾倒（别再用假坐标兜底）
-                return {"x": x, "y": y, "ok": False, "reason": "倾倒",
-                        "slid": x != ax, "unstable": True}
-            visited.add(nx)
-            x = nx
-            ay = 0
-
-        return {"x": x, "y": y, "ok": False, "reason": "倾倒",
-                "slid": x != ax, "unstable": True}
+        pts = [(ax + dx, y + dy) for dx, dy in cells]
+        return {"x": ax, "y": y, "ok": True, "reason": "",
+                "slid": False, "collapse": self.collapse_plan(pts)}
 
     def bad_cells(self, cells, ax, ay):
         """预览用：返回"落位后会失败"的格子列表（用于画红叉）。"""

@@ -276,7 +276,6 @@ def draw_ghost(surf, board, piece):
         bad = set(board.bad_cells(piece.cells, res["x"], res["y"])) or set(ghost.pts())
 
     color = C.KIND_COLOR[piece.kind]
-    slid = res["slid"]
     merge = res.get("merge")
 
     for (x, y) in ghost.pts():
@@ -295,11 +294,9 @@ def draw_ghost(surf, board, piece):
             edge = C.BAD
         elif merge:
             edge = (255, 220, 120)
-        elif slid:
-            edge = (255, 170, 60)
         else:
             edge = C.GHOST
-        pygame.draw.rect(surf, edge, rect, width=2 if (slid or merge) else 1, border_radius=3)
+        pygame.draw.rect(surf, edge, rect, width=2 if merge else 1, border_radius=3)
 
         if (x, y) in bad:
             pygame.draw.line(surf, C.BAD, rect.topleft, rect.bottomright, 3)
@@ -340,19 +337,6 @@ def draw_ghost(surf, board, piece):
         surf.blit(layer, badge.topleft)
         pygame.draw.rect(surf, (230, 80, 80), badge, width=1, border_radius=4)
         surf.blit(img, (bx, by))
-
-    # 会滑落时，画一个从当前列指向真实落点的箭头
-    if slid and res["x"] != piece.x:
-        ay = max(12, res["y"] * C.CELL - 12)
-        x0 = int((piece.x + 0.5) * C.CELL)
-        x1 = int((res["x"] + piece.width() / 2) * C.CELL)
-        pygame.draw.line(surf, (255, 170, 60), (x0, ay), (x1, ay), 2)
-        d = 1 if x1 > x0 else -1
-        pygame.draw.polygon(surf, (255, 170, 60),
-                            [(x1, ay), (x1 - 9 * d, ay - 5), (x1 - 9 * d, ay + 5)])
-        tp = (min(x0, x1) + max(x0, x1)) // 2
-        img = get_font(15, True).render("滑落", True, (255, 190, 90))
-        surf.blit(img, (tp - img.get_width() // 2, ay - 22))
 
     return res
 

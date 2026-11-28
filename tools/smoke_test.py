@@ -102,12 +102,12 @@ def test_rules():
     plan = b.collapse_plan(arm)
     check("下面有整层支撑时同样的悬臂不会塌", not plan, f"plan={plan}")
 
-    # 10. 落位补偿：右臂架在核心左上角的 L 形，应当滑落而不是卡在半空
+    # 10. 不做滑落补偿：右臂架在核心左上角的 L 形，直接判定倾倒，不自己挪位
     b = Board()
     cells = ((0, 0), (0, 1), (0, 2), (1, 1))
     res = b.simulate_landing(cells, 18, 0)
-    check("右臂架在核心角上的 L 形会滑落到核心左侧站稳",
-          res["ok"] and res["slid"] and res["x"] == 17, f"res={res}")
+    check("站不稳的方块不再自动滑落，直接判定倾倒",
+          (not res["ok"]) and res["reason"] == "倾倒" and res["x"] == 18, f"res={res}")
 
     # 11. 但滑不出去就该失败：贴着建造区右边界放一个横 I
     b = Board()
@@ -150,19 +150,19 @@ def test_rules():
     r5 = b.simulate_landing(o, 20, 0, "ranged")
     check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
 
-    # 15. 滑落左右横跳时不能返回假坐标（曾经会返回 y=0 并把锅甩给"越界"）
+    # 15. 落位不会自己横移：任何情况下 x 都必须等于玩家选的列
     b = Board()
     for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
         for y in range(19, 19 - ((x - C.BUILD_X0) % 3 + 1), -1):
             b.blocks[(x, y)] = {"kind": "ranged", "star": 1, "pid": x}
-    buggy = []
+    moved = []
     for name, variants in pieces.VARIANTS.items():
         for cells in variants:
             for ax in range(C.BUILD_X0, C.BUILD_X1 + 1):
                 r = b.simulate_landing(cells, ax, 0, "ranged")
-                if (not r["ok"]) and r["y"] == 0:
-                    buggy.append((name, ax))
-    check("滑落左右横跳不会返回假坐标", not buggy, f"{len(buggy)} 例")
+                if r["x"] != ax:
+                    moved.append((name, ax, r["x"]))
+    check("落位不会自动横移", not moved, f"{len(moved)} 例")
     b = Board()
     solid_column(b, 16, 13, 19)
     check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, 12)])),
@@ -188,7 +188,7 @@ def test_render():
     print(f"  已保存 {p1}")
     print(f"  已放置 {game.placed} 块，碎裂 {game.shattered} 块，金币 {game.gold}")
 
-    # 第二张：L 形右臂正好架在核心左上角 —— 应当滑落到核心左侧站稳，而不是卡在半空
+    # 第二张：站不住的落位预览（红叉标出悬空的格子）
     game.board = Board()
     game.piece = pieces.Piece("L", ((0, 0), (0, 1), (0, 2), (1, 1)), "melee", 18, 8)
     game.draw()
@@ -196,10 +196,9 @@ def test_render():
     pygame.image.save(game.screen, p2)
     print(f"  已保存 {p2}")
 
-    res = game.board.simulate_landing(game.piece.cells, game.piece.x, game.piece.y)
-    check("右臂架在核心角上的方块会滑落到相邻列并站稳",
-          res["ok"] and res["slid"] and res["x"] == 17,
-          f"res={res}")
+    res = game.board.simulate_landing(game.piece.cells, game.piece.x, game.piece.y,
+                                      game.piece.kind)
+    check("站不稳的落位会被判定失败（红叉预览）", not res["ok"], f"res={res}")
 
     pygame.quit()
 
