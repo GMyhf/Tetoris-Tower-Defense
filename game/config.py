@@ -5,14 +5,19 @@
 """
 
 # ---------------- 网格与画面 ----------------
-COLS, ROWS = 40, 22          # 地图列数 / 行数
+COLS, ROWS = 40, 30          # 世界列数 / 总行数（比窗口高，留给塔往上长）
+VIEW_ROWS = 22               # 相机默认显示多少行（1.0 倍视野）
+CAMERA_HEADROOM = 5          # 塔顶之上始终保留的空行数
 CELL = 32                    # 单元格像素
-WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
+WIDTH = COLS * CELL
+WORLD_H = ROWS * CELL        # 世界总像素高
+HEIGHT = VIEW_ROWS * CELL    # 窗口高（= 1.0 倍时可见的部分）
 
-GROUND_ROW = 20                              # 地面所在行（实体，不可破坏）
-PLATFORM_ROW = 17                            # 悬空部署平台所在行（方块垒在它上面）
+GROUND_ROW = 28                              # 地面所在行（实体，不可破坏）
+PLATFORM_ROW = 25                            # 悬空部署平台所在行（方块垒在它上面）
+MARCH_ROW = GROUND_ROW - 1                   # 地面怪行走的那一行（y = 27）
 BUILD_X0, BUILD_X1 = 15, 24                  # 建造区横向范围（含端点，共 10 列）
-CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心：贴着平台下沿，坐在地面上
+CORE_X, CORE_Y, CORE_W, CORE_H = 19, 26, 2, 2  # 基地核心：贴着平台下沿，坐在地面上
 
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
@@ -23,7 +28,7 @@ VERTICAL_RANGE_WEIGHT = 0.5
 # 投石车弹道：弧高系数与自由落体加速度（格子/秒²）
 SHELL_ARC = 7.2
 SHELL_GRAVITY = 34.0
-GROUND_LINE = 19.0          # 石头落地判定的那一行（怪物站的高度）
+GROUND_LINE = 27.0          # 石头落地判定的那一行（怪物站的高度）
 
 # 七种塔，机制各不相同：单体 / 多目标 / 持续伤害 / 减速 / 链式 / 超远 / 治疗
 TOWER = {
@@ -58,6 +63,8 @@ MONSTER = {
     "fly":    {"hp": 28, "speed": 4.6, "dmg": 6, "cd": 1.0, "gold": 15},
     "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 8},
     # Boss：又大又慢又肉，一格挡住它根本不够看
+    # 装甲怪：皮厚、慢，对低阶塔有减伤——逼玩家后期换高级塔
+    "armor":  {"hp": 95, "speed": 1.7, "dmg": 10, "cd": 1.2, "gold": 26},
     "boss":   {"hp": 620, "speed": 0.85, "dmg": 22, "cd": 1.1, "gold": 260, "size": 2},
 }
 
@@ -65,7 +72,18 @@ MONSTER_COLOR = {
     "walk": (196, 92, 92),
     "fly": (168, 110, 220),
     "ranged": (232, 150, 70),
+    "armor": (150, 158, 170),
     "boss": (226, 66, 66),
+}
+
+# 装甲怪对各塔的受伤倍率：低阶塔效果差，高阶塔不受影响
+ARMOR_RESIST = {
+    "rifle": 0.6,
+    "flamer": 0.65,
+    "catapult": 1.0,
+    "frost": 1.0,
+    "tesla": 1.0,
+    "sniper": 1.0,
 }
 
 # ---------------- 波次 ----------------
@@ -74,8 +92,8 @@ BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
 BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
 WAVE_BASE_COUNT = 6
 WAVE_COUNT_STEP = 3
-WAVE_HP_STEP = 0.18        # 每波线性加成
-WAVE_HP_QUAD = 0.012       # 二次项：后期涨得更快
+WAVE_HP_STEP = 0.30        # 每波线性加成
+WAVE_HP_QUAD = 0.065       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 8.0               # 波次间隔秒数（每两波之间的准备时间）
 WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）

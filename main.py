@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -29,6 +29,8 @@ class Game:
         self.headless = headless
         self.sandbox = sandbox   # 仅测试脚本用：不扣金币
         self.screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT))
+        # 世界比窗口高：先画到这块大画布上，再按相机缩放贴到窗口
+        self.world = pygame.Surface((C.WIDTH, C.WORLD_H))
         pygame.display.set_caption("塔防俄罗斯方块 · 原型 v0.1")
         self.clock = pygame.time.Clock()
         pygame.key.set_repeat(170, 55)
@@ -65,6 +67,8 @@ class Game:
         self.paused = False
         self.pause_cursor = 0
         self.hover_cell = None       # 鼠标悬停的格子（用于高亮可拆除的方块）
+        self.cam_rows = float(C.VIEW_ROWS)   # 相机当前显示的行数（越塔高越小 = 越缩远）
+        self.dt_last = 1 / 60
         self.title_t = 0.0
         self.rot_flash = 0.0
         self.time = 0.0
@@ -119,6 +123,14 @@ class Game:
             seen[key] = (shape, info["kind"])
         return [pieces.Piece("?", shape, kind) for shape, kind in seen.values()]
 
+    def _spawn_row(self):
+        """新方块从"塔顶再往上几格"开始落 —— 镜头缩远时也不会从世界顶端掉十几秒。"""
+        top = C.PLATFORM_ROW - 1
+        for (_, y) in self.board.blocks:
+            if y < top:
+                top = y
+        return max(0, min(top - 6, C.ROWS - C.VIEW_ROWS - 1))
+
     def confirm_choice(self, index=0):
         """确认选择：把选中的方块拿到手里开始下落。数字键 1/2/3 各对应一张。"""
         if self.phase != "pick" or not self.choices:
@@ -131,7 +143,7 @@ class Game:
             return
         p = chosen["piece"]
         ax = (C.BUILD_X0 + C.BUILD_X1 + 1) // 2 - p.width() // 2
-        self.piece = p.copy_at(ax, 0)
+        self.piece = p.copy_at(ax, self._spawn_row())
         self.piece_cost = chosen["cost"]
         self.fall_timer = 0.0
         self.soft_drop = False
@@ -297,7 +309,7 @@ class Game:
 
     def demolish_at(self, pos):
         """右键拆除一格塔，返还部分金币。用来在后期把弱塔换成强塔。"""
-        cell = (pos[0] // C.CELL, pos[1] // C.CELL)
+        cell = self.screen_to_cell(pos)
         info = self.board.blocks.get(cell)
         if info is None:
             return
@@ -310,6 +322,7 @@ class Game:
     # 每帧更新
     # ==================================================================
     def update(self, dt):
+        self.dt_last = dt
         if self.paused:
             return
         self.time += dt
@@ -350,26 +363,33 @@ class Game:
     # 绘制
     # ==================================================================
     def draw(self):
-        view.draw_background(self.screen, self.board)
-        view.draw_ground(self.screen, self.board)
-        view.draw_platform(self.screen, self.board)
-        view.draw_base_hp(self.screen, self.hp, C.CORE_MAX_HP)
-        view.draw_blocks(self.screen, self.board)
-        view.draw_structure_guides(self.screen, self.board)
-        view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
+        w = self.world
+        view.draw_background(w, self.board)
+        view.draw_ground(w, self.board)
+        view.draw_platform(w, self.board)
+        view.draw_base_hp(w, self.hp, C.CORE_MAX_HP)
+        view.draw_blocks(w, self.board)
+        view.draw_structure_guides(w, self.board)
+        view.draw_core(w, self.board, self.hp / C.CORE_MAX_HP)
 
         if self.piece is not None:
-            view.draw_ghost(self.screen, self.board, self.piece)
-            view.draw_piece(self.screen, self.piece, flash=self.rot_flash > 0)
-        else:
+            view.draw_ghost(w, self.board, self.piece)
+            view.draw_piece(w, self.piece, flash=self.rot_flash > 0)
+
+        view.draw_effects(w, self.particles, self.floaters)
+        view.draw_debris(w, self.debris)
+        view.draw_beams(w, self.combat.beams)
+        view.draw_shocks(w, self.combat.shocks)
+        view.draw_shells(w, self.combat.shells, self.combat.blasts)
+        view.draw_monsters(w, self.combat.monsters, self.time)
+        view.draw_hover(w, self.board, self.hover_cell)
+
+        self._update_camera()
+        self._blit_world()
+
+        if self.piece is None:
             view.draw_choices(self.screen, self.choices, self.gold, self.sandbox)
 
-        view.draw_effects(self.screen, self.particles, self.floaters)
-        view.draw_debris(self.screen, self.debris)
-        view.draw_beams(self.screen, self.combat.beams)
-        view.draw_shocks(self.screen, self.combat.shocks)
-        view.draw_shells(self.screen, self.combat.shells, self.combat.blasts)
-        view.draw_monsters(self.screen, self.combat.monsters, self.time)
         if self.combat.boss_warning:
             c = self.combat
             wave_no = c.wave + 1 if c.state in ("cleared", "ready") else c.wave
@@ -390,10 +410,52 @@ class Game:
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    右键拆除    ESC 暂停"),
         })
 
-        view.draw_hover(self.screen, self.board, self.hover_cell)
-
         if self.paused:
             view.draw_pause(self.screen, self.pause_cursor)
+
+    # ------------------------------------------------------------------
+    # 相机：世界比窗口高，塔垒高了就缩视野，让上方始终留出部署空间
+    # ------------------------------------------------------------------
+    def _update_camera(self):
+        top = C.PLATFORM_ROW - 1
+        for (_, y) in self.board.blocks:
+            if y < top:
+                top = y
+        if self.piece is not None and self.piece.y < top:
+            top = self.piece.y
+
+        need = C.ROWS - (top - C.CAMERA_HEADROOM)      # 至少要显示这么多行
+        target = max(C.VIEW_ROWS, min(C.ROWS, need))
+        # 平滑过渡，别让镜头一跳一跳的
+        self.cam_rows += (target - self.cam_rows) * min(1.0, self.dt_last * 6.0)
+        if abs(target - self.cam_rows) < 0.05:
+            self.cam_rows = target
+
+    def _camera(self):
+        """返回 (源矩形, 缩放比)。画面永远贴着世界底部，所以地面对齐窗口底边。"""
+        rows = max(C.VIEW_ROWS, min(C.ROWS, int(round(self.cam_rows))))
+        src = pygame.Rect(0, (C.ROWS - rows) * C.CELL, C.WIDTH, rows * C.CELL)
+        return src, C.HEIGHT / src.height
+
+    def _blit_world(self):
+        src, scale = self._camera()
+        if abs(scale - 1.0) < 0.001:
+            self.screen.blit(self.world, (0, 0), src)
+            return
+        size = (C.WIDTH, C.HEIGHT)
+        self.screen.blit(pygame.transform.smoothscale(self.world.subsurface(src), size),
+                         (0, 0))
+
+    def screen_to_cell(self, pos):
+        """屏幕坐标 → 格子坐标（要考虑相机裁剪和缩放）。"""
+        src, scale = self._camera()
+        wx = pos[0] / scale
+        wy = src.top + pos[1] / scale
+        return int(wx // C.CELL), int(wy // C.CELL)
+
+    def visible_top_row(self):
+        src, _ = self._camera()
+        return int(src.top // C.CELL)
 
     # ==================================================================
     # 主循环
@@ -420,7 +482,7 @@ class Game:
                 self.running = False
             elif event.type == pygame.MOUSEMOTION:
                 if self.scene == "game":
-                    self.hover_cell = (event.pos[0] // C.CELL, event.pos[1] // C.CELL)
+                    self.hover_cell = self.screen_to_cell(event.pos)
             elif (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3
                   and self.scene == "game" and not self.paused):
                 self.demolish_at(event.pos)

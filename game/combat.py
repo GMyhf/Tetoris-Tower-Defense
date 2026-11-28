@@ -13,7 +13,7 @@ from . import config as C
 
 
 class Monster:
-    """一只怪。坐标为格子空间（浮点），y=19 是地面之上那一行。"""
+    """一只怪。坐标为格子空间（浮点），y = C.MARCH_ROW 是地面之上那一行。"""
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
                  "attack_timer", "enraged", "alive", "hit_flash", "size",
@@ -148,7 +148,7 @@ class Combat:
                 continue
 
             for t in targets:
-                t.hp -= dmg
+                t.hp -= dmg * self._damage_mult(t, info["kind"])
                 t.hit_flash = 0.12
                 if info["kind"] == "flamer":
                     t.burn_t = max(t.burn_t, st["burn_time"])
@@ -172,6 +172,12 @@ class Combat:
             info["cd"] = cd
         self._collect_dead()
 
+    def _damage_mult(self, m, tower_kind):
+        """装甲怪对低阶塔有减伤；其他怪一律 1.0。"""
+        if m.kind != "armor":
+            return 1.0
+        return C.ARMOR_RESIST.get(tower_kind, 1.0)
+
     def _tesla_chain(self, cx, cy, reach, st, dmg):
         """电磁塔：先打最近的，再跳到离上一个最近的，伤害每跳衰减。"""
         first = self._targets_in_range(cx, cy, reach, 1)
@@ -182,7 +188,7 @@ class Combat:
         cur = first[0]
         d = dmg
         while cur is not None and len(hit) < st["chain"]:
-            cur.hp -= d
+            cur.hp -= d * self._damage_mult(cur, "tesla")
             cur.hit_flash = 0.12
             hit.append(cur)
             d *= st["chain_falloff"]
@@ -209,9 +215,9 @@ class Combat:
         return (C.CORE_X + 0.5, C.CORE_X + C.CORE_W - 0.5)
 
     def _blocked(self, x):
-        """地面怪前方那一格有没有方块（y = 19 行）。"""
+        """地面怪前方那一格有没有方块（y = MARCH_ROW 行）。"""
         cell_x = int(math.floor(x))
-        return (cell_x, 19) in self.board.blocks
+        return (cell_x, C.MARCH_ROW) in self.board.blocks
 
     def _tick_monsters(self, dt):
         lo, hi = self._core_x_range()
@@ -252,7 +258,7 @@ class Combat:
                         side = -1 if m.x < center else 1
                         spawned.append(Monster("walk",
                                                m.x + side * (0.4 + i * 0.5),
-                                               19.0, self._hp_mult(self.wave)))
+                                               float(C.MARCH_ROW), self._hp_mult(self.wave)))
 
             st = C.MONSTER[m.kind]
             speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0) * m.slow_f
@@ -268,7 +274,7 @@ class Combat:
                     self._hit_core(m, dt)
                 continue
 
-            # 地面 / 远程都是沿 y=19 走
+            # 地面 / 远程都是沿 MARCH_ROW 走
             if m.kind == "ranged":
                 standoff = st["standoff"]
                 if abs(m.x - center) <= standoff:
@@ -349,6 +355,8 @@ class Combat:
             pool.append("ranged")
         if wave >= 7:
             pool.append("fly")
+        if wave >= 9:
+            pool.append("armor")                # 装甲怪：逼玩家换高阶塔
         n = C.WAVE_BASE_COUNT + C.WAVE_COUNT_STEP * (wave - 1)
         return [self.rng.choice(pool) for _ in range(n)]
 
@@ -369,11 +377,11 @@ class Combat:
 
         if kind == "fly":
             # 飞行怪也从两侧来，只是飞在半空
-            y = self.rng.uniform(4.0, 11.0)
+            y = self.rng.uniform(C.MARCH_ROW - 16.0, C.MARCH_ROW - 9.0)
             self.monsters.append(Monster(kind, x, y, self._hp_mult(self.wave)))
             return
 
-        m = Monster(kind, x, 19.0, self._hp_mult(self.wave))
+        m = Monster(kind, x, float(C.MARCH_ROW), self._hp_mult(self.wave))
         if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
             m.final = True
         self.monsters.append(m)

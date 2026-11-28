@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -408,7 +408,7 @@ def draw_beams(surf, beams):
             pygame.draw.circle(lay, (*color, a), (r, r), r, 3)
             surf.blit(lay, (p1[0] - r, p1[1] - r))
         else:
-            lay = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
+            lay = pygame.Surface((C.WIDTH, C.WORLD_H), pygame.SRCALPHA)
             pygame.draw.line(lay, (*color, a), p1, p2, 2)
             surf.blit(lay, (0, 0))
 
@@ -445,6 +445,16 @@ _MONSTER_SPRITES = {
         ".#b..b#.",
         ".##..##.",
     ],
+    "armor": [
+        "..####..",
+        ".#bbbb#.",
+        ".#bebe#.",
+        ".#bbbb#.",
+        "########",
+        ".#dbbd#.",
+        ".#b..b#.",
+        ".##..##.",
+    ],
     "boss": [
         "#..##..#",
         "##.##.##",
@@ -457,7 +467,7 @@ _MONSTER_SPRITES = {
     ],
 }
 
-_MONSTER_SCALE = {"walk": 3, "fly": 3, "ranged": 3, "boss": 8}
+_MONSTER_SCALE = {"walk": 3, "fly": 3, "ranged": 3, "armor": 3, "boss": 8}
 _monster_cache = {}
 
 
