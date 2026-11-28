@@ -661,6 +661,9 @@ def draw_hud(surf, state):
         elif combat.state == "ready":
             text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波", (24, 168), 16, C.TEXT_DIM)
 
+    if state.get("stats"):
+        text(surf, state["stats"], (24, 196), 15, C.TEXT_DIM)
+
     # 底部操作提示（随阶段变化）
     hint = state.get("hint") or "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"
     rect = text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")

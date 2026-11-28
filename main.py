@@ -321,6 +321,8 @@ class Game:
         view.draw_beams(self.screen, self.combat.beams)
         view.draw_monsters(self.screen, self.combat.monsters)
 
+        stats = (f"放置 {self.placed}　合体 {self.merged}　"
+                 f"碎裂 {self.shattered}　坍塌 {self.lost}")
         view.draw_hud(self.screen, {
             "hp": self.hp,
             "gold": self.gold,
@@ -329,16 +331,11 @@ class Game:
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
+            "stats": stats,
             "hint": ("按 1 / 2 / 3 直接购买　　↑ ↓ 选择　空格 确认　　ESC 退出"
                      if self.phase == "pick" else
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
         })
-
-        stats = (f"已放置 {self.placed}   合体 {self.merged}   "
-                 f"碎裂 {self.shattered}   坍塌损失 {self.lost}")
-        if self.reasons:
-            stats += "  (" + "  ".join(f"{k}{v}" for k, v in self.reasons.items()) + ")"
-        view.text(self.screen, stats, (24, C.HEIGHT - 32), 15, C.TEXT_DIM)
 
     # ==================================================================
     # 主循环
