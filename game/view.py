@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -649,8 +649,8 @@ def draw_boss_warning(surf, t, wave=None):
              (255, 238, 200) if final else (255, 220, 220), align="center")
 
 
-def draw_choices(surf, choices, cursor, gold, sandbox):
-    """右侧商店：三块候选，按 1/2/3 直接购买，也可以 ↑↓ + 空格。"""
+def draw_choices(surf, choices, gold, sandbox):
+    """右侧商店：三块候选，按 1/2/3 直接购买。"""
     card_w, card_h, gap = 212, 88, 8
     x0 = C.WIDTH - card_w - 24
     y0 = 34
@@ -666,16 +666,12 @@ def draw_choices(surf, choices, cursor, gold, sandbox):
         afford = sandbox or gold >= cost
         rect = pygame.Rect(x0, y0 + i * (card_h + gap), card_w, card_h)
 
-        pygame.draw.rect(surf, (40, 46, 62) if i == cursor else (30, 35, 46),
-                         rect, border_radius=10)
-        pygame.draw.rect(surf,
-                         (255, 210, 90) if i == cursor else (52, 60, 80),
-                         rect, width=2, border_radius=10)
+        pygame.draw.rect(surf, (30, 35, 46), rect, border_radius=10)
+        pygame.draw.rect(surf, (52, 60, 80), rect, width=2, border_radius=10)
 
         # 左上角的数字键提示
         badge = pygame.Rect(rect.x + 8, rect.y + 8, 22, 22)
-        pygame.draw.rect(surf, (255, 210, 90) if i == cursor else (70, 80, 104),
-                         badge, border_radius=6)
+        pygame.draw.rect(surf, (240, 196, 84), badge, border_radius=6)
         text(surf, str(i + 1), (badge.centerx, badge.y + 1), 15, (20, 20, 26),
              bold=True, align="center")
 
@@ -936,10 +932,8 @@ def draw_title(surf, t):
         text(surf, "按 空格 开始", (C.WIDTH // 2, 400), 26, (255, 236, 170),
              bold=True, align="center")
 
-    text(surf, "↑↓ 选块　1/2/3 购买　← → 移动　↑ 旋转　空格 落底",
-         (C.WIDTH // 2, 470), 16, C.TEXT_DIM, align="center")
-    text(surf, "守住 20 波，第 10 与第 20 波是 Boss", (C.WIDTH // 2, 496), 16,
-         C.TEXT_DIM, align="center")
+    text(surf, "1 / 2 / 3 购买　　← → 移动　　↑ 旋转　　空格 落底",
+         (C.WIDTH // 2, 470), 17, C.TEXT_DIM, align="center")
     text(surf, "ESC 退出", (C.WIDTH // 2, C.HEIGHT - 48), 15, (110, 118, 136),
          align="center")
     text(surf, "计算概论B 课程大作业", (C.WIDTH - 24, C.HEIGHT - 40), 14,

@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -89,16 +89,13 @@ class Game:
             self.choices.append({"piece": p, "cost": C.COST[p.kind]})
         self.cursor = 0
 
-    def move_cursor(self, step):
-        if self.phase != "pick":
-            return
-        self.cursor = (self.cursor + step) % len(self.choices)
-
-    def confirm_choice(self):
-        """确认选择：把选中的方块拿到手里开始下落。"""
+    def confirm_choice(self, index=0):
+        """确认选择：把选中的方块拿到手里开始下落。数字键 1/2/3 各对应一张。"""
         if self.phase != "pick" or not self.choices:
             return
-        chosen = self.choices[self.cursor]
+        if not (0 <= index < len(self.choices)):
+            return
+        chosen = self.choices[index]
         if not self.sandbox and self.gold < chosen["cost"]:
             self._show_toast("金币不足，选别的")
             return
@@ -322,8 +319,7 @@ class Game:
             view.draw_ghost(self.screen, self.board, self.piece)
             view.draw_piece(self.screen, self.piece, flash=self.rot_flash > 0)
         else:
-            view.draw_choices(self.screen, self.choices, self.cursor,
-                              self.gold, self.sandbox)
+            view.draw_choices(self.screen, self.choices, self.gold, self.sandbox)
 
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)
@@ -346,7 +342,7 @@ class Game:
             "sandbox": self.sandbox,
             "combat": self.combat,
 
-            "hint": ("按 1 / 2 / 3 直接购买　　↑ ↓ 选择　空格 确认　　ESC 退出"
+            "hint": ("按 1 / 2 / 3 购买方块　　ESC 退出"
                      if self.phase == "pick" else
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
         })
@@ -395,20 +391,11 @@ class Game:
                 elif self.phase == "pick":
                     # 数字键 1/2/3 直接购买并开落，像商店一样
                     if event.key in (pygame.K_1, pygame.K_KP1):
-                        self.cursor = 0
-                        self.confirm_choice()
+                        self.confirm_choice(0)
                     elif event.key in (pygame.K_2, pygame.K_KP2):
-                        self.cursor = 1
-                        self.confirm_choice()
+                        self.confirm_choice(1)
                     elif event.key in (pygame.K_3, pygame.K_KP3):
-                        self.cursor = 2
-                        self.confirm_choice()
-                    elif event.key == pygame.K_UP:
-                        self.move_cursor(-1)
-                    elif event.key == pygame.K_DOWN:
-                        self.move_cursor(1)
-                    elif event.key in (pygame.K_SPACE, pygame.K_RETURN):
-                        self.confirm_choice()
+                        self.confirm_choice(2)
                 elif event.key == pygame.K_LEFT:
                     self.move(-1)
                 elif event.key == pygame.K_RIGHT:
