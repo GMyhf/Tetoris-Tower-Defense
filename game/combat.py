@@ -56,6 +56,8 @@ class Combat:
         self.monsters = []
         self.beams = []          # (x1, y1, x2, y2, life, color)
         self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
+        self.shells = []         # 投石车的抛射物
+        self.blasts = []         # 投石落地扬起的尘土 (x, y, life, max_life)
 
         self.wave = 0
         self.state = "ready"     # ready / wave / cleared / won / lost
@@ -115,6 +117,20 @@ class Combat:
                 chain = self._tesla_chain(cx, cy, reach, st, dmg)
                 if chain:
                     info["cd"] = cd
+                continue
+
+            if info["kind"] == "catapult":
+                t = self._targets_in_range(cx, cy, reach, 1)
+                if not t:
+                    continue
+                tgt = t[0]
+                dist = math.hypot(tgt.x - cx, tgt.y - cy)
+                self.shells.append({
+                    "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
+                    "t": 0.0, "dur": max(0.35, dist / st["shell_speed"]),
+                    "dmg": dmg, "splash": st["splash"],
+                })
+                info["cd"] = cd
                 continue
 
             targets = self._targets_in_range(cx, cy, reach, st.get("targets", 1))
@@ -287,6 +303,16 @@ class Combat:
         if self.hp <= 0:
             self.state = "lost"
 
+    def _catapult_impact(self, sh):
+        """投石落地：对落点周围的怪造成范围伤害。"""
+        for m in self.monsters:
+            if not m.alive:
+                continue
+            if math.hypot(m.x - sh["tx"], m.y - sh["ty"]) <= sh["splash"]:
+                m.hp -= sh["dmg"]
+                m.hit_flash = 0.12
+        self.blasts.append((sh["tx"], sh["ty"], 0.45, 0.45))
+
     def _collect_dead(self):
         alive = []
         for m in self.monsters:
@@ -428,6 +454,24 @@ class Combat:
             if ns[2] > 0:
                 shocks.append(ns)
         self.shocks = shocks
+
+        # 投石车抛射物：沿抛物线飞，落地时对周围造成范围伤害
+        flying = []
+        for sh in self.shells:
+            sh["t"] += dt
+            k = min(1.0, sh["t"] / sh["dur"])
+            if k >= 1.0:
+                self._catapult_impact(sh)
+                continue
+            flying.append(sh)
+        self.shells = flying
+
+        blasts = []
+        for b in self.blasts:
+            nb = (b[0], b[1], b[2] - dt, b[3])
+            if nb[2] > 0:
+                blasts.append(nb)
+        self.blasts = blasts
 
     # 结算金币
     def take_gold(self):

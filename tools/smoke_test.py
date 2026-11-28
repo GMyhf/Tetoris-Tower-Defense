@@ -207,7 +207,7 @@ def test_render():
     # 第二张：站不住的落位预览（红叉标出没有支撑的格子）
     game.board = Board()
     solid_column(game.board, 20, C.PLATFORM_ROW - 2, C.PLATFORM_ROW - 1)
-    game.piece = pieces.Piece("I", ((0, 0), (1, 0), (2, 0), (3, 0)), "shotgun", 17, 10)
+    game.piece = pieces.Piece("I", ((0, 0), (1, 0), (2, 0), (3, 0)), "catapult", 17, 10)
     game.draw()
     p2 = os.path.join(OUT_DIR, "shot_2_preview.png")
     pygame.image.save(game.screen, p2)
@@ -225,7 +225,7 @@ def test_combat():
     from main import Game
 
     g = Game(seed=5, sandbox=True)
-    for kind, x in (("rifle", 15), ("shotgun", 17), ("heal", 21), ("sniper", 23)):
+    for kind, x in (("rifle", 15), ("catapult", 17), ("heal", 21), ("sniper", 23)):
         p = pieces.Piece("O", ((0, 0), (1, 0), (0, 1), (1, 1)), kind)
         r = g.board.simulate_landing(p.cells, x, 0, kind)
         if r["ok"] and not r.get("merge"):
@@ -290,11 +290,35 @@ def test_input():
     pygame.quit()
 
 
+def test_catapult():
+    """投石车：抛射 → 落地 → 范围伤害。"""
+    print("\n=== 投石车自检 ===")
+    from game.combat import Combat, Monster
+
+    b = Board()
+    b.blocks[(19, 16)] = {"kind": "catapult", "star": 1, "pid": 0}
+    c = Combat(b)
+    a = Monster("walk", 22.0, 19.0)     # 落点目标
+    near = Monster("walk", 22.6, 19.0)  # 溅射范围内
+    far = Monster("walk", 32.0, 19.0)   # 射程外，且不准它走过来
+    far.speed = 0.0
+    c.monsters = [a, near, far]
+    hp0 = (a.hp, near.hp, far.hp)
+    for _ in range(180):
+        c.update(1 / 60)
+
+    check("投石能命中目标", a.hp < hp0[0], f"{hp0[0]} -> {a.hp:.0f}")
+    check("投石有范围溅射", near.hp < hp0[1], f"{hp0[1]} -> {near.hp:.0f}")
+    check("范围外不会被溅射", far.hp == hp0[2], f"{far.hp:.0f}")
+    check("落点会生成扬尘特效", len(c.blasts) >= 1, f"{len(c.blasts)}")
+
+
 if __name__ == "__main__":
     test_rules()
     test_render()
     test_input()
     test_combat()
+    test_catapult()
     print("\n=== 结论 ===")
     if FAILS:
         print("失败项：" + "、".join(FAILS))

@@ -23,8 +23,9 @@ TOWER = {
     "rifle":   {"range": 8.0,  "cooldown": 0.70, "damage": 5},
     # 超远、高单发、极慢——专治 Boss
     "sniper":  {"range": 13.0, "cooldown": 2.40, "damage": 26},
-    # 近距离同时打 3 个
-    "shotgun": {"range": 6.0,  "cooldown": 1.30, "damage": 5,  "targets": 3},
+    # 投石车：抛射延迟命中，落点范围伤害
+    "catapult": {"range": 9.0, "cooldown": 2.20, "damage": 18,
+                 "splash": 1.7, "shell_speed": 9.0},
     # 火焰：范围内全部点燃，持续掉血
     "flamer":  {"range": 4.5,  "cooldown": 1.10, "damage": 2,  "targets": 5,
                 "burn_dps": 7.0, "burn_time": 4.0},
@@ -92,9 +93,9 @@ START_GOLD = 200             # 开局启动资金
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
-COST = {"rifle": 55, "shotgun": 70, "frost": 65, "flamer": 75, "tesla": 85, "sniper": 90, "heal": 50}
+COST = {"rifle": 55, "catapult": 70, "frost": 65, "flamer": 75, "tesla": 85, "sniper": 90, "heal": 50}
 
-KIND_NAME = {"rifle": "步枪", "shotgun": "霰弹", "frost": "冰冻", "flamer": "火焰", "tesla": "电磁", "sniper": "狙击", "heal": "治疗"}
+KIND_NAME = {"rifle": "步枪", "catapult": "投石", "frost": "冰冻", "flamer": "火焰", "tesla": "电磁", "sniper": "狙击", "heal": "治疗"}
 
 # 下落速度（秒 / 格）—— 放慢，给玩家时间思考和瞄准
 FALL_INTERVAL = 0.80
@@ -125,7 +126,7 @@ HOLE = (10, 11, 16)
 
 KIND_COLOR = {
     "rifle": (72, 148, 255),      # 蓝
-    "shotgun": (248, 168, 68),    # 琥珀
+    "catapult": (206, 166, 104),  # 土黄
     "frost": (92, 206, 232),      # 冰蓝
     "flamer": (255, 112, 62),     # 橙红
     "tesla": (250, 224, 92),      # 电黄

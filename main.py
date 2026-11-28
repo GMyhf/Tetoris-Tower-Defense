@@ -325,6 +325,7 @@ class Game:
         view.draw_debris(self.screen, self.debris)
         view.draw_beams(self.screen, self.combat.beams)
         view.draw_shocks(self.screen, self.combat.shocks)
+        view.draw_shells(self.screen, self.combat.shells, self.combat.blasts)
         view.draw_monsters(self.screen, self.combat.monsters, self.time)
         if self.combat.boss_warning:
             c = self.combat

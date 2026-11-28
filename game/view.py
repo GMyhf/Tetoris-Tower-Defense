@@ -158,14 +158,14 @@ _SPRITES = {
         ".#b..b#.",
         ".##..##.",
     ],
-    "shotgun": [
+    "catapult": [
+        "...rr...",
+        "..r##r..",
+        "...#....",
         "..####..",
         ".#hhhh#.",
         ".#sese#.",
-        "..####gg",
-        ".#bbbb#.",
-        ".#bbbb#g",
-        ".#b..b#.",
+        "..####..",
         ".##..##.",
     ],
     "frost": [
@@ -228,6 +228,7 @@ _UNIT_PALETTE = {
     "b": (58, 64, 86),      # 制服
     "w": (250, 252, 255),   # 白（治疗十字）
     "g": (206, 212, 224),   # 枪械
+    "r": (172, 172, 186),   # 石头
 }
 
 _SPRITE_SCALE = 3          # 所有方块里的小人统一这个大小
@@ -497,6 +498,26 @@ def _monster_sprite(kind, flash=False, tint=None):
     big = pygame.transform.scale(small, (w * s, h * s))
     _monster_cache[key] = big
     return big
+
+
+def draw_shells(surf, shells, blasts):
+    """投石车的抛射物（抛物线）和落点扬尘。"""
+    for sh in shells:
+        k = min(1.0, sh["t"] / sh["dur"])
+        x = sh["sx"] + (sh["tx"] - sh["sx"]) * k
+        y = sh["sy"] + (sh["ty"] - sh["sy"]) * k - 1.8 * 4 * k * (1 - k)
+        px, py = x * C.CELL + C.CELL / 2, y * C.CELL + C.CELL / 2
+        pygame.draw.circle(surf, (150, 146, 140), (int(px), int(py)), 5)
+        pygame.draw.circle(surf, (235, 232, 226), (int(px) - 2, int(py) - 2), 2)
+
+    for (x, y, life, max_life) in blasts:
+        k = 1.0 - max(0.0, life) / max_life
+        r = int(10 + 42 * k)
+        a = int(200 * (1.0 - k))
+        lay = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        pygame.draw.circle(lay, (214, 196, 160, a), (r, r), r)
+        pygame.draw.circle(lay, (255, 246, 226, a), (r, r), int(r * 0.55))
+        surf.blit(lay, (x * C.CELL + C.CELL / 2 - r, y * C.CELL + C.CELL / 2 - r))
 
 
 def draw_shocks(surf, shocks):
