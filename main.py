@@ -69,7 +69,6 @@ class Game:
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
-        self.hover_cell = None       # 鼠标悬停的格子（用于高亮可拆除的方块）
         self.cam_rows = float(C.VIEW_ROWS)   # 相机当前显示的行数（越塔高越小 = 越缩远）
         self.dt_last = 1 / 60
         self.title_t = 0.0
@@ -336,26 +335,6 @@ class Game:
         self.toast = msg
         self.toast_timer = 1.6
 
-    def demolish_at(self, pos):
-        """右键拆除**整块**方块（一次拆掉属于同一块的所有格子），返还部分金币。"""
-        cell = self.screen_to_cell(pos)
-        info = self.board.blocks.get(cell)
-        if info is None:
-            return
-        pid = info.get("pid")
-        group = [c for c, v in self.board.blocks.items() if v.get("pid") == pid]
-        if not group:
-            return
-        star = max(self.board.blocks[c]["star"] for c in group)
-        # 星级越高，拆掉时返还越多（一块满星=5 块的投入）
-        rate = C.DEMOLISH_REFUND + 0.3 * (star - 1)
-        refund = int(C.COST[info["kind"]] * rate)
-        for c in group:
-            self.board.remove_cell(*c)
-        self.gold += refund
-        self._show_toast(f"拆除 {C.KIND_NAME[info['kind']]}{star}★（{len(group)} 格）"
-                         f"  +{refund} 金")
-
     # ==================================================================
     # 每帧更新
     # ==================================================================
@@ -426,7 +405,6 @@ class Game:
         view.draw_shocks(w, self.combat.shocks)
         view.draw_shells(w, self.combat.shells, self.combat.blasts)
         view.draw_monsters(w, self.combat.monsters, self.time)
-        view.draw_hover(w, self.board, self.hover_cell)
 
         self._update_camera()
         self._blit_world()
@@ -449,9 +427,9 @@ class Game:
             "sandbox": self.sandbox,
             "combat": self.combat,
 
-            "hint": ("按 1 / 2 / 3 购买方块　　右键拆除方块　　ESC 暂停"
+            "hint": ("按 1 / 2 / 3 购买方块　　ESC 暂停"
                      if self.phase == "pick" else
-                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    右键拆除    ESC 暂停"),
+                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 暂停"),
         })
 
         if self.enrage_banner > 0:
@@ -555,12 +533,6 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
-            elif event.type == pygame.MOUSEMOTION:
-                if self.scene == "game":
-                    self.hover_cell = self.screen_to_cell(event.pos)
-            elif (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3
-                  and self.scene == "game" and not self.paused):
-                self.demolish_at(event.pos)
             elif event.type == pygame.KEYDOWN and self.scene == "title":
                 if event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
                     self.start_game()

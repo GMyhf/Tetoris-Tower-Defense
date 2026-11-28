@@ -405,20 +405,6 @@ def test_controls():
         c2.update(1 / 60)
     check("飞行怪能打到核心", c2.hp < hp0, f"{hp0:.0f} -> {c2.hp:.0f}")
 
-    # 右键拆除：一次拆掉整块（4 格），不是一格
-    g = Game(seed=5, sandbox=True)
-    g.start_game()
-    o = ((0, 0), (1, 0), (0, 1), (1, 1))
-    r = g.board.simulate_landing(o, 19, 0, "rifle")
-    g.board.place(pieces.Piece("O", o, "rifle"), r["x"], r["y"])
-    cell = next(iter(g.board.blocks))
-    src, sc, cam_x = g._camera()
-    sp = (cam_x + (cell[0] * C.CELL + 16) * sc,
-          (cell[1] * C.CELL + 16 - src.top) * sc)
-    g.demolish_at(sp)
-    check("右键一次拆掉整块", g.board.count() == 0, f"剩余 {g.board.count()} 格")
-    check("拆除会返还金币", g.gold > C.START_GOLD, f"金币 {g.gold}")
-
     pygame.quit()
 
 
