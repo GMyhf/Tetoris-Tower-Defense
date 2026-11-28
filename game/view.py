@@ -482,24 +482,32 @@ def draw_monsters(surf, monsters, t=0.0):
         surf.blit(img, (px - img.get_width() / 2, py - img.get_height() / 2))
 
         if m.kind == "boss":
-            # Boss：红色描边 + 呼吸感的警示圈
+            # Boss：红色描边 + 呼吸感的警示圈；最终 Boss 换成金色
             box = pygame.Rect(px - img.get_width() / 2, py - img.get_height() / 2,
                               img.get_width(), img.get_height())
             speed = 11.0 if m.raged else 6.0
             pulse = 1.0 + 0.12 * math.sin(t * speed)
-            edge = (255, 40, 40) if m.raged else (255, 60, 60)
-            pygame.draw.rect(surf, edge, box.inflate(6, 6), 4 if m.raged else 3,
-                             border_radius=8)
+            if m.final:
+                edge = (255, 206, 80)
+            elif m.raged:
+                edge = (255, 40, 40)
+            else:
+                edge = (255, 60, 60)
+            pygame.draw.rect(surf, edge, box.inflate(6, 6),
+                             4 if (m.raged or m.final) else 3, border_radius=8)
             glow = box.inflate(int(18 * pulse), int(18 * pulse))
             pygame.draw.rect(surf, edge, glow, 1, border_radius=12)
-            if m.raged:
-                label = get_font(15, True).render("狂暴", True, (255, 220, 220))
+
+            chip_txt = "狂暴" if m.raged else ("最终首领" if m.final else None)
+            if chip_txt:
+                label = get_font(15, True).render(chip_txt, True,
+                                                  (255, 240, 220) if m.final else (255, 220, 220))
                 chip = pygame.Rect(0, 0, label.get_width() + 8, label.get_height() + 2)
                 chip.midbottom = (int(px), box.top - 6)
                 lay2 = pygame.Surface(chip.size, pygame.SRCALPHA)
-                lay2.fill((120, 10, 10, 225))
+                lay2.fill((96, 68, 6, 228) if m.final else (120, 10, 10, 225))
                 surf.blit(lay2, chip.topleft)
-                pygame.draw.rect(surf, (255, 90, 90), chip, 1, border_radius=4)
+                pygame.draw.rect(surf, edge, chip, 1, border_radius=4)
                 surf.blit(label, (chip.x + 4, chip.y))
         elif m.enraged:
             pygame.draw.circle(surf, C.BAD, (int(px), int(py)), 16, 2)
@@ -545,32 +553,42 @@ def _glow_text(surf, s, center, size, color, glow):
 
 
 def draw_boss_warning(surf, t, wave=None):
-    """Boss 波之前的预警横幅。"""
+    """Boss 波之前的预警横幅。最终 Boss（最后一波）用金色，普通 Boss 用红色。"""
+    final = bool(wave) and wave == C.BOSS_WAVES[-1]
+    stripe = (255, 214, 90) if final else (255, 194, 64)
+    stripe_bg = (40, 26, 4) if final else (26, 6, 6)
+    band_rgb = (88, 58, 8) if final else (70, 6, 6)
+    glow_rgb = (150, 96, 10) if final else (140, 10, 10)
+    warn_col = (255, 226, 130) if final else (255, int(120 + 100 * (0.5 + 0.5 * math.sin(t * 5.0))), 120)
+
     w = C.WIDTH - 260          # 不遮住右边的商店
     top, height = 212, 152
     band = pygame.Rect(0, top, w, height)
     pulse = 0.5 + 0.5 * math.sin(t * 5.0)
 
-    # 中间亮、两边淡的红色渐变底
+    # 中间亮、两边淡的渐变底
     lay = pygame.Surface(band.size, pygame.SRCALPHA)
     for y in range(height):
         k = 1.0 - abs(y - height / 2) / (height / 2)
         alpha = int(120 + 90 * k + 25 * pulse * k)
-        pygame.draw.line(lay, (70, 6, 6, alpha), (0, y), (w, y))
+        pygame.draw.line(lay, band_rgb + (alpha,), (0, y), (w, y))
     surf.blit(lay, band.topleft)
 
     # 上下两条滚动的警示斜纹
-    _hazard_strip(surf, pygame.Rect(0, top, w, 12), t)
-    _hazard_strip(surf, pygame.Rect(0, top + height - 12, w, 12), t)
+    _hazard_strip(surf, pygame.Rect(0, top, w, 12), t, bg=stripe_bg, stripe=stripe)
+    _hazard_strip(surf, pygame.Rect(0, top + height - 12, w, 12), t,
+                  bg=stripe_bg, stripe=stripe)
 
     cx = w // 2
-    _glow_text(surf, "W A R N I N G", (cx, top + 42), 28,
-               (255, int(120 + 100 * pulse), 120), (120, 0, 0))
-    _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), 52,
-               (255, 250, 250), (140, 10, 10))
+    _glow_text(surf, "W A R N I N G", (cx, top + 42), 28, warn_col, glow_rgb)
+    if final:
+        _glow_text(surf, "FINAL  BOSS", (cx, top + 84), 52, (255, 246, 214), glow_rgb)
+    else:
+        _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), 52, (255, 250, 250), glow_rgb)
     if wave:
-        text(surf, f"第 {wave} 波 · 首领来袭", (cx, top + 116), 17,
-             (255, 220, 220), align="center")
+        label = f"第 {wave} 波 · 最终首领" if final else f"第 {wave} 波 · 首领来袭"
+        text(surf, label, (cx, top + 116), 17,
+             (255, 238, 200) if final else (255, 220, 220), align="center")
 
 
 def draw_choices(surf, choices, cursor, gold, sandbox):

@@ -17,7 +17,7 @@ class Monster:
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
                  "attack_timer", "enraged", "alive", "hit_flash", "size",
-                 "raged", "summon_timer", "slam_timer")
+                 "raged", "summon_timer", "slam_timer", "final")
 
     def __init__(self, kind, x, y, hp_mult=1.0):
         st = C.MONSTER[kind]
@@ -35,6 +35,7 @@ class Monster:
         self.raged = False                 # Boss 专属：半血狂暴
         self.summon_timer = C.BOSS_SUMMON_CD
         self.slam_timer = C.BOSS_SLAM_CD
+        self.final = False                 # 是否是最终 Boss（第 20 波）
         self.alive = True
         self.hit_flash = 0.0
 
@@ -264,7 +265,10 @@ class Combat:
             x = -2.5 if side < 0 else C.COLS + 1.5
         else:
             x = -1.5 if side < 0 else C.COLS + 0.5
-        self.monsters.append(Monster(kind, x, 19.0, self._hp_mult(self.wave)))
+        m = Monster(kind, x, 19.0, self._hp_mult(self.wave))
+        if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
+            m.final = True
+        self.monsters.append(m)
 
     def _tick_waves(self, dt):
         if self.state in ("lost", "won"):
