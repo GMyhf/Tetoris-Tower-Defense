@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -1066,7 +1066,7 @@ def draw_hud(surf, state):
         if combat.state == "wave":
             t = max(0.0, combat.wave_timer)
             col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT)
-            val = "暴走！" if combat.enraged else f"{int(t)}s"
+            val = f"{int(t)}s"      # 超时后就是 0s，不用特意写"暴走"
             _baseline_text(surf, "本波剩余", label_x, box.y + 130, 14, C.TEXT_DIM)
             _baseline_text(surf, val, value_x, box.y + 130, 18, col, bold=True)
         elif combat.state == "cleared":
