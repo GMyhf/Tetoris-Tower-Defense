@@ -172,6 +172,14 @@ class Combat:
             info["cd"] = cd
         self._collect_dead()
 
+    def _summon_kind(self, i):
+        """Boss 召唤什么：早期只叫地面怪，后期混编装甲和飞行。"""
+        if self.wave >= 16:
+            return ("armor", "armor", "fly")[i % 3]
+        if self.wave >= 12:
+            return ("walk", "armor", "walk")[i % 3]
+        return "walk"
+
     def _damage_mult(self, m, tower_kind):
         """装甲怪对低阶塔有减伤；其他怪一律 1.0。"""
         if m.kind != "armor":
@@ -256,7 +264,8 @@ class Combat:
                     m.summon_timer = C.BOSS_SUMMON_CD
                     for i in range(C.BOSS_SUMMON_COUNT):
                         side = -1 if m.x < center else 1
-                        baby = Monster("walk",
+                        kind = self._summon_kind(i)
+                        baby = Monster(kind,
                                        m.x + side * (0.4 + i * 0.5),
                                        float(C.MARCH_ROW), self._hp_mult(self.wave))
                         baby.enraged = self.enraged
