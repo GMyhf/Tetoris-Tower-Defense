@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -442,26 +442,39 @@ class Game:
         """返回 (源矩形, 缩放比)。画面永远贴着世界底部，所以地面对齐窗口底边。"""
         rows = max(C.VIEW_ROWS, min(C.ROWS, int(round(self.cam_rows))))
         src = pygame.Rect(0, (C.ROWS - rows) * C.CELL, C.WIDTH, rows * C.CELL)
-        return src, C.HEIGHT / src.height
+        scale = C.HEIGHT / src.height
+        # 等比缩放：宽高用同一个系数，两边留出等宽的黑边，不把方块压扁
+        cam_x = (C.WIDTH - C.WIDTH * scale) / 2.0
+        return src, scale, cam_x
 
     def _blit_world(self):
-        src, scale = self._camera()
+        src, scale, cam_x = self._camera()
         if abs(scale - 1.0) < 0.001:
             self.screen.blit(self.world, (0, 0), src)
             return
-        size = (C.WIDTH, C.HEIGHT)
-        self.screen.blit(pygame.transform.smoothscale(self.world.subsurface(src), size),
-                         (0, 0))
+        size = (int(C.WIDTH * scale), C.HEIGHT)
+        # 两侧留白：上面填天空色、地面以下填土色，看起来像画面变窄而不是贴了两条黑边
+        self.screen.fill(C.BG)
+        gy = int((C.GROUND_ROW * C.CELL - src.top) * scale)
+        if gy < C.HEIGHT:
+            pygame.draw.rect(self.screen, C.GROUND_DARK,
+                             (0, gy + int(C.CELL * scale), C.WIDTH,
+                              C.HEIGHT - gy), 0)
+            pygame.draw.rect(self.screen, C.GROUND,
+                             (0, gy, C.WIDTH, int(C.CELL * scale)), 0)
+        self.screen.blit(
+            pygame.transform.smoothscale(self.world.subsurface(src), size),
+            (int(cam_x), 0))
 
     def screen_to_cell(self, pos):
-        """屏幕坐标 → 格子坐标（要考虑相机裁剪和缩放）。"""
-        src, scale = self._camera()
-        wx = pos[0] / scale
+        """屏幕坐标 → 格子坐标（要考虑相机裁剪、等比缩放和水平黑边）。"""
+        src, scale, cam_x = self._camera()
+        wx = (pos[0] - cam_x) / scale
         wy = src.top + pos[1] / scale
         return int(wx // C.CELL), int(wy // C.CELL)
 
     def visible_top_row(self):
-        src, _ = self._camera()
+        src, _, _ = self._camera()
         return int(src.top // C.CELL)
 
     # ==================================================================
