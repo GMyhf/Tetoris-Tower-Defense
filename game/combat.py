@@ -140,7 +140,8 @@ class Combat:
             if self.hp < C.CORE_MAX_HP:
                 self.hp = min(C.CORE_MAX_HP, self.hp - dmg)
                 info["cd"] = cd
-                self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
+                self.beams.append((cx, cy, cx, cy - 0.6, 0.25, 0.25, "heal",
+                                   (120, 240, 160)))
             return
 
         if info["kind"] == "tesla":
@@ -180,17 +181,17 @@ class Combat:
                 t.slow_f = min(t.slow_f, st["slow"])
 
         if info["kind"] == "sniper":
-            color, life = (236, 214, 255), 0.16
-        elif info["kind"] == "shotgun":
-            color, life = (255, 196, 110), 0.10
+            color, life, style = (236, 214, 255), 0.22, "beam"
         elif info["kind"] == "flamer":
-            color, life = (255, 130, 60), 0.14
+            color, life, style = (255, 130, 60), 0.18, "fire"
         elif info["kind"] == "frost":
-            color, life = (140, 230, 255), 0.14
+            color, life, style = (140, 230, 255), 0.18, "ice"
+        elif info["kind"] == "heal":
+            color, life, style = (120, 240, 160), 0.25, "heal"
         else:
-            color, life = (150, 210, 255), 0.09
+            color, life, style = (150, 210, 255), 0.10, "tracer"
         for t in targets:
-            self.beams.append((cx, cy, t.x, t.y, life, color))
+            self.beams.append((cx, cy, t.x, t.y, life, life, style, color))
         info["cd"] = cd
 
     def _summon_kind(self, i):
@@ -233,7 +234,8 @@ class Combat:
 
         prev = (cx, cy)
         for m in hit:
-            self.beams.append((prev[0], prev[1], m.x, m.y, 0.12, (255, 236, 130)))
+            self.beams.append((prev[0], prev[1], m.x, m.y, 0.16, 0.16, "chain",
+                               (255, 236, 130)))
             prev = (m.x, m.y)
         return hit
 
@@ -352,7 +354,7 @@ class Combat:
         # 攻击核心时画一道线：远程怪是隔空射击，没有这提示看起来就像"卡住了不动"
         ccx = C.CORE_X + C.CORE_W / 2.0
         ccy = C.CORE_Y + C.CORE_H / 2.0
-        self.beams.append((m.x, m.y - 0.5, ccx, ccy - 0.6, 0.18,
+        self.beams.append((m.x, m.y - 0.5, ccx, ccy - 0.6, 0.18, 0.18, "spit",
                            C.MONSTER_COLOR.get(m.kind, (255, 120, 120))))
         if self.hp <= 0:
             self.state = "lost"
@@ -511,7 +513,7 @@ class Combat:
 
         alive = []
         for b in self.beams:
-            nb = (b[0], b[1], b[2], b[3], b[4] - dt, b[5])
+            nb = (b[0], b[1], b[2], b[3], b[4] - dt) + b[5:]
             if nb[4] > 0:
                 alive.append(nb)
         self.beams = alive

@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -422,7 +422,7 @@ class Game:
 
         view.draw_effects(w, self.particles, self.floaters)
         view.draw_debris(w, self.debris)
-        view.draw_beams(w, self.combat.beams)
+        view.draw_beams(w, self.combat.beams, self.time)
         view.draw_shocks(w, self.combat.shocks)
         view.draw_shells(w, self.combat.shells, self.combat.blasts)
         view.draw_monsters(w, self.combat.monsters, self.time)

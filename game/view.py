@@ -401,25 +401,113 @@ def draw_debris(surf, debris):
         surf.blit(rot, (d["x"] - rot.get_width() / 2, d["y"] - rot.get_height() / 2))
 
 
-def draw_beams(surf, beams):
-    """塔的攻击表现：远程是一道细线，近战是一圈闪光。
+def _dim(color, k):
+    return (int(color[0] * k), int(color[1] * k), int(color[2] * k))
 
-    注意：不要给每根光束都新建一张全屏 Surface —— 一帧几十根光束时
-    那是上百 MB 的内存分配，会直接把帧率拖死。
+
+def _beam_tracer(surf, p1, p2, color, k):
+    """步枪：一道细曳光 + 枪口亮点。"""
+    pygame.draw.line(surf, _dim(color, k), p1, p2, 3)
+    pygame.draw.line(surf, (255, 255, 255), p1, p2, 1)
+    pygame.draw.circle(surf, (255, 250, 220), p1, 3)
+
+
+def _beam_sniper(surf, p1, p2, color, k):
+    """狙击：一条又长又亮的贯穿线，边上带一层淡紫。"""
+    pygame.draw.line(surf, _dim((120, 90, 170), k * 0.8), p1, p2, 5)
+    pygame.draw.line(surf, _dim(color, k), p1, p2, 3)
+    pygame.draw.line(surf, (255, 255, 255), p1, p2, 1)
+    pygame.draw.circle(surf, _dim(color, k), p2, 5, 2)
+
+
+def _beam_fire(surf, p1, p2, color, k, t):
+    """火焰：沿弹道喷出一串大小不一的火团，随时间抖动。"""
+    n = 7
+    for i in range(n):
+        u = (i + 1) / (n + 1)
+        wobble = math.sin(t * 22 + i * 1.7) * 3.5
+        x = p1[0] + (p2[0] - p1[0]) * u
+        y = p1[1] + (p2[1] - p1[1]) * u + wobble * u
+        r = int(9 * (1 - u * 0.65) * (0.85 + 0.25 * math.sin(t * 30 + i)))
+        pygame.draw.circle(surf, _dim((226, 86, 30), k), (int(x), int(y)), max(2, r))
+        pygame.draw.circle(surf, _dim((255, 186, 70), k), (int(x), int(y)), max(1, r // 2))
+
+
+def _beam_ice(surf, p1, p2, color, k, t):
+    """冰冻：一串冰锥飞向目标，末端炸开一圈碎冰。"""
+    n = 5
+    for i in range(n):
+        u = (i + 1) / (n + 1)
+        x = p1[0] + (p2[0] - p1[0]) * u
+        y = p1[1] + (p2[1] - p1[1]) * u
+        d = 5
+        pygame.draw.polygon(surf, _dim(color, k), [
+            (x, y - d), (x + d * 0.5, y), (x, y + d), (x - d * 0.5, y)])
+        pygame.draw.polygon(surf, (240, 252, 255), [
+            (x, y - d * 0.45), (x + d * 0.2, y), (x, y + d * 0.45), (x - d * 0.2, y)])
+    pygame.draw.circle(surf, _dim(color, k), p2, 7, 2)
+
+
+def _beam_chain(surf, p1, p2, color, k, t):
+    """电磁：锯齿闪电，中途带两个分叉。"""
+    n = 5
+    pts = [p1]
+    for i in range(1, n):
+        u = i / n
+        x = p1[0] + (p2[0] - p1[0]) * u
+        y = p1[1] + (p2[1] - p1[1]) * u
+        off = math.sin(t * 40 + i * 2.3) * 7
+        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+        L = max(1.0, math.hypot(dx, dy))
+        pts.append((x + (-dy / L) * off, y + (dx / L) * off))
+    pts.append(p2)
+    pygame.draw.lines(surf, _dim(color, k), False, pts, 3)
+    pygame.draw.lines(surf, (255, 255, 240), False, pts, 1)
+    for i in range(1, n - 1, 2):
+        bx, by = pts[i]
+        pygame.draw.line(surf, _dim(color, k), (bx, by),
+                         (bx + math.sin(t * 30 + i) * 10, by - 9), 1)
+
+
+def _beam_heal(surf, p1, p2, color, k, t):
+    """治疗：几颗淡绿十字往上飘。"""
+    for i in range(4):
+        u = (i + 1) / 5.0
+        x = p1[0] + (p2[0] - p1[0]) * u
+        y = p1[1] + (p2[1] - p1[1]) * u - 6 * math.sin(t * 6 + i)
+        pygame.draw.line(surf, _dim(color, k), (x - 3, y), (x + 3, y), 2)
+        pygame.draw.line(surf, _dim(color, k), (x, y - 3), (x, y + 3), 2)
+
+
+def draw_beams(surf, beams, t=0.0):
+    """每种塔一种攻击特效。
+
+    注意：不要给每根光束都新建全屏 Surface —— 一帧几十根会直接拖垮帧率。
     """
-    for (x1, y1, x2, y2, life, color) in beams:
-        a = max(30, min(255, int(255 * min(1.0, life / 0.12))))
+    for b in beams:
+        x1, y1, x2, y2, life, max_life, style, color = b
+        k = max(0.12, min(1.0, life / max_life))
         p1 = (x1 * C.CELL, y1 * C.CELL)
         p2 = (x2 * C.CELL, y2 * C.CELL)
-        if abs(p1[0] - p2[0]) < 1 and abs(p1[1] - p2[1]) < 1:
-            r = 10 + int(14 * (1 - min(1.0, life / 0.18)))
-            lay = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
-            pygame.draw.circle(lay, (*color, a), (r, r), r, 3)
-            surf.blit(lay, (p1[0] - r, p1[1] - r))
+
+        if style == "beam":
+            _beam_sniper(surf, p1, p2, color, k)
+        elif style == "fire":
+            _beam_fire(surf, p1, p2, color, k, t)
+        elif style == "ice":
+            _beam_ice(surf, p1, p2, color, k, t)
+        elif style == "chain":
+            _beam_chain(surf, p1, p2, color, k, t)
+        elif style == "heal":
+            _beam_heal(surf, p1, p2, color, k, t)
+        elif style == "tracer":
+            _beam_tracer(surf, p1, p2, color, k)
         else:
-            k = a / 255.0
-            pygame.draw.line(surf, (int(color[0] * k), int(color[1] * k),
-                                    int(color[2] * k)), p1, p2, 2)
+            # 怪物打核心：细红线（打在自己身上时画一圈）
+            if abs(p1[0] - p2[0]) < 1 and abs(p1[1] - p2[1]) < 1:
+                pygame.draw.circle(surf, _dim(color, k), p1, 12, 3)
+            else:
+                pygame.draw.line(surf, _dim(color, k), p1, p2, 2)
 
 
 # 怪物像素图：'b' 身体色、'd' 暗部、'e' 眼睛、'#' 描边
