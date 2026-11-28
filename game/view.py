@@ -411,6 +411,56 @@ def draw_monsters(surf, monsters):
         pygame.draw.rect(surf, (110, 220, 130) if ratio > 0.4 else (240, 120, 110), fill)
 
 
+def draw_choices(surf, choices, cursor, gold, sandbox):
+    """右侧的三选一面板：↑↓ 挑，空格确认。"""
+    card_w, card_h, gap = 212, 88, 8
+    x0 = C.WIDTH - card_w - 24
+    y0 = 24
+    total_h = len(choices) * card_h + (len(choices) - 1) * gap
+
+    panel = pygame.Rect(x0 - 8, y0 - 30, card_w + 16, total_h + 42)
+    pygame.draw.rect(surf, C.PANEL, panel, border_radius=12)
+    pygame.draw.rect(surf, (52, 60, 80), panel, width=2, border_radius=12)
+    text(surf, "选择要部署的方块", (x0, y0 - 24), 16, C.TEXT_DIM)
+
+    for i, ch in enumerate(choices):
+        p, cost = ch["piece"], ch["cost"]
+        afford = sandbox or gold >= cost
+        rect = pygame.Rect(x0, y0 + i * (card_h + gap), card_w, card_h)
+
+        pygame.draw.rect(surf, (40, 46, 62) if i == cursor else (30, 35, 46),
+                         rect, border_radius=10)
+        pygame.draw.rect(surf,
+                         (255, 210, 90) if i == cursor else (52, 60, 80),
+                         rect, width=2, border_radius=10)
+
+        # 形状预览
+        s = 18
+        w, h = p.width(), p.height()
+        ox = rect.x + 16 + (56 - w * s) // 2
+        oy = rect.y + (card_h - h * s) // 2
+        for dx, dy in p.cells:
+            r = pygame.Rect(ox + dx * s, oy + dy * s, s - 1, s - 1)
+            col = C.KIND_COLOR[p.kind]
+            if not afford:
+                col = tuple(c // 3 for c in col)
+            pygame.draw.rect(surf, col, r, border_radius=2)
+
+        text(surf, C.KIND_NAME[p.kind], (rect.x + 88, rect.y + 14), 18,
+             C.KIND_COLOR[p.kind] if afford else C.TEXT_DIM, bold=True)
+        text(surf, f"{cost} 金", (rect.x + 88, rect.y + 42), 17,
+             (250, 210, 110) if afford else (200, 90, 90))
+        if not afford:
+            text(surf, "买不起", (rect.right - 14, rect.y + 14), 14, (220, 100, 100),
+                 align="right")
+
+        if i == cursor:
+            pygame.draw.polygon(surf, (255, 220, 120),
+                                [(rect.x - 4, rect.centery - 8),
+                                 (rect.x + 6, rect.centery),
+                                 (rect.x - 4, rect.centery + 8)])
+
+
 def draw_structure_guides(surf, board):
     """把"重心"和"底座支撑带"画出来，让整体倾覆规则可见、可学。"""
     g = board.structure_guides()
@@ -610,27 +660,8 @@ def draw_hud(surf, state):
         elif combat.state == "ready":
             text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波", (24, 168), 16, C.TEXT_DIM)
 
-    # 下一块预览
-    box = pygame.Rect(C.WIDTH - 210, 24, 186, 118)
-    pygame.draw.rect(surf, C.PANEL, box, border_radius=10)
-    pygame.draw.rect(surf, (52, 60, 80), box, width=2, border_radius=10)
-    text(surf, "下一块", (box.x + 14, box.y + 10), 16, C.TEXT_DIM)
-
-    nxt = state.get("next")
-    if nxt is not None:
-        w, h = nxt.width(), nxt.height()
-        s = 26
-        ox = box.centerx - w * s // 2
-        oy = box.y + 44 + (54 - h * s) // 2
-        for dx, dy in nxt.cells:
-            r = pygame.Rect(ox + dx * s, oy + dy * s, s, s)
-            pygame.draw.rect(surf, C.KIND_COLOR[nxt.kind], r, border_radius=3)
-            pygame.draw.rect(surf, (0, 0, 0, 60), r, width=1, border_radius=3)
-        text(surf, C.KIND_NAME[nxt.kind], (box.right - 14, box.y + 10), 16,
-             C.KIND_COLOR[nxt.kind], align="right")
-
-    # 底部操作提示
-    hint = "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"
+    # 底部操作提示（随阶段变化）
+    hint = state.get("hint") or "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"
     rect = text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")
     # 提示条背景压在画面最下方，不遮建造区
     panel = rect.inflate(28, 12)

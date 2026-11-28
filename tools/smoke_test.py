@@ -191,8 +191,9 @@ def test_render():
     os.makedirs(OUT_DIR, exist_ok=True)
     game = Game(seed=20240601, headless=True)
 
-    # 第一张：正常游玩若干块，检查地基/方块/核心/HUD 的画法
+    # 第一张：正常游玩若干块，检查平台/方块/核心/HUD 的画法
     for _ in range(9):
+        game.confirm_choice()          # 三选一：直接选第一张
         if game.rng.random() < 0.5:
             game.move(game.rng.choice([-1, 1]))
         game.hard_drop()
@@ -268,6 +269,7 @@ def test_input():
 
     # 单独验证一次旋转
     game = Game(seed=5, sandbox=True)
+    game.confirm_choice()
     before = game.piece.cells
     ok = game.rotate(True)
     check("↑ 键调用的 rotate() 能改变形状",

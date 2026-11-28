@@ -62,21 +62,46 @@ class Game:
 
         self.running = True
         self.rot_flash = 0.0
-        self.next_piece = pieces.random_piece(self.rng)
+        self.phase = "pick"          # pick = 三选一；fall = 方块在下落
+        self.choices = []
+        self.cursor = 0
+        self.piece_cost = 0
         self.piece = None
         self.fall_timer = 0.0
         self.soft_drop = False
-        self._spawn()
+        self.roll_choices()
 
     # ==================================================================
-    # 方块生命周期
+    # 三选一
     # ==================================================================
-    def _spawn(self):
-        p = self.next_piece
-        self.next_piece = pieces.random_piece(self.rng)
+    def roll_choices(self):
+        """抽三块候选：形状、朝向、类型都随机，价格按类型分档。"""
+        self.choices = []
+        for _ in range(3):
+            p = pieces.random_piece(self.rng)
+            self.choices.append({"piece": p, "cost": C.COST[p.kind]})
+        self.cursor = 0
+
+    def move_cursor(self, step):
+        if self.phase != "pick":
+            return
+        self.cursor = (self.cursor + step) % len(self.choices)
+
+    def confirm_choice(self):
+        """确认选择：把选中的方块拿到手里开始下落。"""
+        if self.phase != "pick" or not self.choices:
+            return
+        chosen = self.choices[self.cursor]
+        if not self.sandbox and self.gold < chosen["cost"]:
+            self._show_toast("金币不足，选别的")
+            return
+        p = chosen["piece"]
         ax = (C.BUILD_X0 + C.BUILD_X1 + 1) // 2 - p.width() // 2
         self.piece = p.copy_at(ax, 0)
+        self.piece_cost = chosen["cost"]
         self.fall_timer = 0.0
+        self.soft_drop = False
+        self.phase = "fall"
 
     def move(self, step):
         if self.piece and self.board.can_move_side(self.piece.cells, self.piece.x,
@@ -129,7 +154,7 @@ class Game:
         ok, reason = res["ok"], res["reason"]
         merge = res.get("merge")
         p.x, p.y = res["x"], res["y"]
-        cost = C.COST[p.kind]
+        cost = self.piece_cost if self.piece_cost else C.COST[p.kind]
         if not self.sandbox:
             self.gold -= cost
 
@@ -156,7 +181,9 @@ class Game:
             self._show_toast("金币不足！")
 
         self.piece = None
-        self._spawn()
+        self.piece_cost = 0
+        self.phase = "pick"
+        self.roll_choices()
 
     # ==================================================================
     # 坍塌
@@ -285,6 +312,9 @@ class Game:
         if self.piece is not None:
             view.draw_ghost(self.screen, self.board, self.piece)
             view.draw_piece(self.screen, self.piece, flash=self.rot_flash > 0)
+        else:
+            view.draw_choices(self.screen, self.choices, self.cursor,
+                              self.gold, self.sandbox)
 
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)
@@ -296,10 +326,12 @@ class Game:
             "gold": self.gold,
             "wave": self.combat.wave,
             "wave_total": C.WAVE_TOTAL,
-            "next": self.next_piece,
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
+            "hint": ("↑ ↓ 选择方块    空格 确认    ESC 退出"
+                     if self.phase == "pick" else
+                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
         })
 
         stats = (f"已放置 {self.placed}   合体 {self.merged}   "
@@ -322,8 +354,10 @@ class Game:
         self.placed = self.shattered = self.merged = self.lost = 0
         self.reasons.clear()
         self.toast = None
-        self.next_piece = pieces.random_piece(self.rng)
-        self._spawn()
+        self.piece = None
+        self.piece_cost = 0
+        self.phase = "pick"
+        self.roll_choices()
 
     def handle_events(self):
         for event in pygame.event.get():
@@ -336,6 +370,13 @@ class Game:
                 elif self.combat.state in ("lost", "won"):
                     if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                         self.reset()
+                elif self.phase == "pick":
+                    if event.key == pygame.K_UP:
+                        self.move_cursor(-1)
+                    elif event.key == pygame.K_DOWN:
+                        self.move_cursor(1)
+                    elif event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                        self.confirm_choice()
                 elif event.key == pygame.K_LEFT:
                     self.move(-1)
                 elif event.key == pygame.K_RIGHT:

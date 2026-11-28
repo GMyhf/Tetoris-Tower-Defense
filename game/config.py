@@ -65,9 +65,9 @@ COST = {"rifle": 55, "sniper": 90, "shotgun": 70, "heal": 50}
 
 KIND_NAME = {"rifle": "步枪", "sniper": "狙击", "shotgun": "霰弹", "heal": "治疗"}
 
-# 下落速度（秒 / 格）
-FALL_INTERVAL = 0.42
-SOFT_DROP_INTERVAL = 0.045
+# 下落速度（秒 / 格）—— 放慢，给玩家时间思考和瞄准
+FALL_INTERVAL = 0.80
+SOFT_DROP_INTERVAL = 0.06
 
 # 整体倾覆判定开关：把整片结构当刚体，重心必须落在底座接触带内
 TOPPLE_ENABLED = True
