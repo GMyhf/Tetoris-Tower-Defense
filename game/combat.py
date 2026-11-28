@@ -112,15 +112,17 @@ class Combat:
         self.clears += rows
 
     def damage_mult(self):
-        """消行奖励：(1 + A/k)^k，k = 累计消行次数。
+        """消行奖励：e 式收敛 × 缓慢线性增长。
 
-        这就是 e 的定义式 —— 每次多消一行带来的增量越来越小，
-        整体倍率收敛到 e^A（A=0.30 时约 1.35 倍），不会无限膨胀。
+        base  = (1 + A/k)^k        e 的定义式形状，递增但收敛到 e^A（约 1.35）
+        total = base × (1 + B·k)   再乘一条缓慢上升的线性项，让第 5 次之后继续增长
+        总倍率封顶 CLEAR_MULT_CAP（2.6 倍），避免后期数值失控。
         """
         k = self.clears
         if k <= 0:
             return 1.0
-        return (1.0 + C.CLEAR_MULT_A / k) ** k
+        base = (1.0 + C.CLEAR_MULT_A / k) ** k
+        return min(C.CLEAR_MULT_CAP, base * (1.0 + C.CLEAR_MULT_B * k))
 
     def absorb(self, info):
         """消行时把那一行的塔吸进核心：不占格子，但继续输出。"""

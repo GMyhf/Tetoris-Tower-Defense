@@ -94,8 +94,8 @@ BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
 BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
 WAVE_BASE_COUNT = 8
 WAVE_COUNT_STEP = 5
-WAVE_HP_STEP = 0.38        # 每波线性加成
-WAVE_HP_QUAD = 0.105       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
+WAVE_HP_STEP = 0.44        # 每波线性加成
+WAVE_HP_QUAD = 0.125       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 8.0               # 波次间隔秒数（每两波之间的准备时间）
 WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）
@@ -125,7 +125,9 @@ DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
 CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍率算（不打折）
 # 消行奖励：伤害倍率 = (1 + A/k)^k，k = 累计消行次数。
 # 这正是 e 的定义式，随 k 递减收敛到 e^A —— 天然有上限，不会无限膨胀。
-CLEAR_MULT_A = 0.30
+CLEAR_MULT_A = 0.30         # e 式部分 (1 + A/k)^k
+CLEAR_MULT_B = 0.03         # 线性增长部分 (1 + B*k)，避免第 5 次以后停滞
+CLEAR_MULT_CAP = 2.6        # 总倍率上限
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 1000           # 核心血量（普通难度）
 
