@@ -440,13 +440,7 @@ class Game:
             view.draw_enrage(self.screen, self.enrage_banner)
 
         if self.paused:
-            hover = None
-            mx, my = pygame.mouse.get_pos()
-            for i, r in enumerate(view.pause_rects()):
-                if r.collidepoint(mx, my):
-                    hover = i
-                    break
-            view.draw_pause(self.screen, self.pause_cursor, hover)
+            view.draw_pause(self.screen, self.pause_cursor)
 
     # ------------------------------------------------------------------
     # 相机：世界比窗口高，塔垒高了就缩视野，让上方始终留出部署空间
@@ -549,16 +543,6 @@ class Game:
                     self.start_game()
                 elif event.key == pygame.K_ESCAPE:
                     self.running = False
-            elif event.type == pygame.MOUSEBUTTONDOWN and self.paused and event.button == 1:
-                # 暂停菜单也支持鼠标点击
-                for i, r in enumerate(view.pause_rects()):
-                    if r.collidepoint(event.pos):
-                        self.pause_cursor = i
-                        if i == 0:
-                            self.paused = False
-                        else:
-                            self.running = False
-                        break
             elif event.type == pygame.KEYDOWN and self.paused:
                 # 暂停菜单：↑↓ 选，回车确认，ESC 直接继续
                 if event.key == pygame.K_ESCAPE:
