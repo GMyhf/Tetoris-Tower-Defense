@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -62,6 +62,8 @@ class Game:
 
         self.running = True
         self.scene = "title"         # title = 开始界面；game = 正式游玩
+        self.paused = False
+        self.pause_cursor = 0
         self.title_t = 0.0
         self.rot_flash = 0.0
         self.time = 0.0
@@ -269,6 +271,8 @@ class Game:
     # 每帧更新
     # ==================================================================
     def update(self, dt):
+        if self.paused:
+            return
         self.time += dt
         self.combat.update(dt)
         self.gold += self.combat.take_gold()
@@ -342,10 +346,13 @@ class Game:
             "sandbox": self.sandbox,
             "combat": self.combat,
 
-            "hint": ("按 1 / 2 / 3 购买方块　　ESC 退出"
+            "hint": ("按 1 / 2 / 3 购买方块　　ESC 暂停"
                      if self.phase == "pick" else
-                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
+                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 暂停"),
         })
+
+        if self.paused:
+            view.draw_pause(self.screen, self.pause_cursor)
 
     # ==================================================================
     # 主循环
@@ -375,10 +382,24 @@ class Game:
                     self.start_game()
                 elif event.key == pygame.K_ESCAPE:
                     self.running = False
+            elif event.type == pygame.KEYDOWN and self.paused:
+                # 暂停菜单：↑↓ 选，回车确认，ESC 直接继续
+                if event.key == pygame.K_ESCAPE:
+                    self.paused = False
+                elif event.key == pygame.K_UP:
+                    self.pause_cursor = 0
+                elif event.key == pygame.K_DOWN:
+                    self.pause_cursor = 1
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                    if self.pause_cursor == 0:
+                        self.paused = False
+                    else:
+                        self.running = False
             elif event.type == pygame.KEYDOWN:
                 # 只用方向键和空格，不绑任何字母键（避免被输入法吞掉）
                 if event.key == pygame.K_ESCAPE:
-                    self.running = False
+                    self.paused = True
+                    self.pause_cursor = 0
                 elif event.key == pygame.K_F5:
                     # 调试：立刻跳到下一波
                     self.combat.skip_to(self.combat.wave + 1)
