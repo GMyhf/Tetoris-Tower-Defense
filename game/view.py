@@ -172,13 +172,13 @@ _UNIT_PALETTE = {
     "g": (206, 212, 224),   # 枪械
 }
 
-_SPRITE_SCALE = 3
+_SPRITE_SCALE_MAX = 5
 _sprite_cache = {}
 
 
-def _unit_sprite(kind, flip=False):
+def _unit_sprite(kind, flip=False, scale=3):
     """把字符画烘成一张放大的像素图（带缓存）。"""
-    key = (kind, flip)
+    key = (kind, flip, scale)
     if key in _sprite_cache:
         return _sprite_cache[key]
 
@@ -194,22 +194,72 @@ def _unit_sprite(kind, flip=False):
             if col:
                 small.set_at((x, y), col)
 
-    big = pygame.transform.scale(small, (w * _SPRITE_SCALE, h * _SPRITE_SCALE))
+    big = pygame.transform.scale(small, (w * scale, h * scale))
     if flip:
         big = pygame.transform.flip(big, True, False)
     _sprite_cache[key] = big
     return big
 
 
-def _cell_unit(surf, rect, kind, star, flip=False):
-    """每个格子里画一个像素小人 —— 一格就是一个塔。"""
-    img = _unit_sprite(kind, flip)
-    surf.blit(img, (rect.centerx - img.get_width() // 2,
-                    rect.centery - img.get_height() // 2 + 1))
+def _mass_rect(cells):
+    xs = [x for x, _ in cells]
+    ys = [y for _, y in cells]
+    return pygame.Rect(min(xs) * C.CELL, min(ys) * C.CELL,
+                       (max(xs) - min(xs) + 1) * C.CELL,
+                       (max(ys) - min(ys) + 1) * C.CELL)
+
+
+def _draw_mass(surf, cells, color, alpha=None, outline=None, outline_w=2, radius=6):
+    """把一组格子画成**一个整体**：内部不画格线，只勾外轮廓。"""
+    cells = set(cells)
+    box = _mass_rect(cells)
+
+    if alpha is None:
+        for (x, y) in cells:
+            surf.fill(color, pygame.Rect(x * C.CELL, y * C.CELL, C.CELL, C.CELL))
+    else:
+        layer = pygame.Surface(box.size, pygame.SRCALPHA)
+        for (x, y) in cells:
+            layer.fill(color + (alpha,),
+                       pygame.Rect(x * C.CELL - box.x, y * C.CELL - box.y, C.CELL, C.CELL))
+        surf.blit(layer, box.topleft)
+
+    if outline is None:
+        return
+
+    # 只画"外面那一圈"：某条边外面没有同块格子，就画线
+    for (x, y) in cells:
+        r = pygame.Rect(x * C.CELL, y * C.CELL, C.CELL, C.CELL)
+        if (x, y - 1) not in cells:
+            pygame.draw.line(surf, outline, (r.left, r.top), (r.right, r.top), outline_w)
+        if (x, y + 1) not in cells:
+            pygame.draw.line(surf, outline, (r.left, r.bottom), (r.right, r.bottom), outline_w)
+        if (x - 1, y) not in cells:
+            pygame.draw.line(surf, outline, (r.left, r.top), (r.left, r.bottom), outline_w)
+        if (x + 1, y) not in cells:
+            pygame.draw.line(surf, outline, (r.right, r.top), (r.right, r.bottom), outline_w)
+
+
+def _piece_unit(surf, cells, kind, star, mid_x):
+    """一整个方块里只放一个小人，站在块的几何中心。"""
+    box = _mass_rect(cells)
+    span = min(box.width, box.height)
+    scale = max(2, min(_SPRITE_SCALE_MAX, (span - 6) // 8))
+    cx = [x for x, _ in cells]
+    cy = [y for _, y in cells]
+    center_x = (sum(cx) / len(cx) + 0.5) * C.CELL
+    center_y = (sum(cy) / len(cy) + 0.5) * C.CELL
+
+    flip = (center_x / C.CELL) < mid_x
+    img = _unit_sprite(kind, flip, scale)
+    surf.blit(img, (center_x - img.get_width() / 2, center_y - img.get_height() / 2))
 
     if star > 1:
-        label = get_font(12, True).render(str(star), True, (255, 232, 120))
-        chip = pygame.Rect(rect.right - label.get_width() - 5, rect.bottom - label.get_height() - 2,
+        # 星级牌子挂在"最右下那一格"的角上，保证永远落在块的内部
+        bx_cell, by_cell = max(cells, key=lambda c: (c[1], c[0]))
+        label = get_font(13, True).render(str(star), True, (255, 232, 120))
+        chip = pygame.Rect(bx_cell * C.CELL + C.CELL - label.get_width() - 4,
+                           by_cell * C.CELL + C.CELL - label.get_height() - 1,
                            label.get_width() + 4, label.get_height() + 1)
         layer = pygame.Surface(chip.size, pygame.SRCALPHA)
         layer.fill((20, 16, 8, 215))
@@ -217,14 +267,22 @@ def _cell_unit(surf, rect, kind, star, flip=False):
         surf.blit(label, (chip.x + 2, chip.y))
 
 
+def _groups(board):
+    """按 pid 把格子分组成"块"。"""
+    groups = {}
+    for (x, y), info in board.blocks.items():
+        groups.setdefault(info.get("pid"), []).append((x, y, info))
+    return groups
+
+
 def draw_blocks(surf, board):
     mid = C.CORE_X + C.CORE_W / 2
-    for (x, y), info in board.blocks.items():
+    for pid, items in _groups(board).items():
+        cells = [(x, y) for x, y, _ in items]
+        info = items[0][2]
         color = C.KIND_COLOR[info["kind"]]
-        rect = cell_rect(x, y)
-        _block_face(surf, rect, color)
-        _cell_unit(surf, rect, info["kind"], info.get("star", 1),
-                   flip=(x + 0.5) < mid)
+        _draw_mass(surf, cells, color, outline=(255, 255, 255), outline_w=2)
+        _piece_unit(surf, cells, info["kind"], info.get("star", 1), mid)
 
 
 def draw_debris(surf, debris):
@@ -342,12 +400,10 @@ def draw_core(surf, board, hp_ratio=1.0):
 # ----------------------------------------------------------------------
 def draw_piece(surf, piece):
     mid = C.CORE_X + C.CORE_W / 2
-    color = C.KIND_COLOR[piece.kind]
-    for (x, y) in piece.pts():
-        rect = cell_rect(x, y)
-        _block_face(surf, rect, color)
-        _cell_unit(surf, rect, piece.kind, 1, flip=(x + 0.5) < mid)
-        pygame.draw.rect(surf, (255, 255, 255), rect, width=1, border_radius=4)
+    cells = piece.pts()
+    _draw_mass(surf, cells, C.KIND_COLOR[piece.kind],
+               outline=(255, 255, 255), outline_w=2)
+    _piece_unit(surf, cells, piece.kind, 1, mid)
 
 
 def draw_ghost(surf, board, piece):
@@ -366,28 +422,20 @@ def draw_ghost(surf, board, piece):
 
     color = C.KIND_COLOR[piece.kind]
     merge = res.get("merge")
+    cells = ghost.pts()
 
-    for (x, y) in ghost.pts():
-        rect = cell_rect(x, y, pad=2)
-        layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-        if (x, y) in bad:
-            fill = (110, 24, 24, 175)
-        elif merge:
-            fill = (255, 210, 90, 70)
-        else:
-            fill = (*color, 90)
-        layer.fill(fill)
-        surf.blit(layer, rect.topleft)
+    # 幽灵块也画成整块（内部不留格线）
+    if merge:
+        fill, alpha, edge = (255, 210, 90), 70, (255, 220, 120)
+    elif bad:
+        fill, alpha, edge = (110, 24, 24), 165, C.BAD
+    else:
+        fill, alpha, edge = color, 90, C.GHOST
+    _draw_mass(surf, cells, fill, alpha=alpha, outline=edge, outline_w=2)
 
+    for (x, y) in cells:
         if (x, y) in bad:
-            edge = C.BAD
-        elif merge:
-            edge = (255, 220, 120)
-        else:
-            edge = C.GHOST
-        pygame.draw.rect(surf, edge, rect, width=2 if merge else 1, border_radius=3)
-
-        if (x, y) in bad:
+            rect = cell_rect(x, y, pad=4)
             pygame.draw.line(surf, C.BAD, rect.topleft, rect.bottomright, 3)
             pygame.draw.line(surf, C.BAD, rect.topright, rect.bottomleft, 3)
 
