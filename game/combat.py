@@ -256,15 +256,18 @@ class Combat:
                     m.summon_timer = C.BOSS_SUMMON_CD
                     for i in range(C.BOSS_SUMMON_COUNT):
                         side = -1 if m.x < center else 1
-                        spawned.append(Monster("walk",
-                                               m.x + side * (0.4 + i * 0.5),
-                                               float(C.MARCH_ROW), self._hp_mult(self.wave)))
+                        baby = Monster("walk",
+                                       m.x + side * (0.4 + i * 0.5),
+                                       float(C.MARCH_ROW), self._hp_mult(self.wave))
+                        baby.enraged = self.enraged
+                        spawned.append(baby)
 
             st = C.MONSTER[m.kind]
             speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0) * m.slow_f
 
             if m.kind == "fly":
-                tx, ty = center, 18.2
+                # 飞行怪从上方扑向核心顶部（y 不能写死，世界变高时要跟着核心走）
+                tx, ty = center, C.CORE_Y - 0.6
                 dx, dy = tx - m.x, ty - m.y
                 d = math.hypot(dx, dy)
                 if d > 0.4:
@@ -378,10 +381,13 @@ class Combat:
         if kind == "fly":
             # 飞行怪也从两侧来，只是飞在半空
             y = self.rng.uniform(C.MARCH_ROW - 16.0, C.MARCH_ROW - 9.0)
-            self.monsters.append(Monster(kind, x, y, self._hp_mult(self.wave)))
+            m = Monster(kind, x, y, self._hp_mult(self.wave))
+            m.enraged = self.enraged          # 狂怒期间出场的怪也是狂怒的
+            self.monsters.append(m)
             return
 
         m = Monster(kind, x, float(C.MARCH_ROW), self._hp_mult(self.wave))
+        m.enraged = self.enraged
         if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
             m.final = True
         self.monsters.append(m)

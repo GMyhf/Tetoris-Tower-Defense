@@ -1,4 +1,4 @@
-﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -946,16 +946,21 @@ def draw_title(surf, t):
 
 
 def draw_hover(surf, board, cell):
-    """鼠标悬停在可拆除的方块上时，画一个红色提示框。"""
+    """鼠标悬停：高亮**整整一块**（同一块的所有格子），提示右键会把这块全拆掉。"""
     if not cell:
         return
-    if cell not in board.blocks:
+    info = board.blocks.get(cell)
+    if info is None:
         return
-    rect = pygame.Rect(cell[0] * C.CELL, cell[1] * C.CELL, C.CELL, C.CELL)
-    lay = pygame.Surface(rect.size, pygame.SRCALPHA)
-    lay.fill((255, 90, 90, 70))
-    surf.blit(lay, rect.topleft)
-    pygame.draw.rect(surf, (255, 120, 120), rect, 2)
+    pid = info.get("pid")
+    for (x, y), v in board.blocks.items():
+        if v.get("pid") != pid:
+            continue
+        rect = pygame.Rect(x * C.CELL, y * C.CELL, C.CELL, C.CELL)
+        lay = pygame.Surface(rect.size, pygame.SRCALPHA)
+        lay.fill((255, 90, 90, 70))
+        surf.blit(lay, rect.topleft)
+        pygame.draw.rect(surf, (255, 120, 120), rect, 2)
 
 
 def draw_pause(surf, cursor):

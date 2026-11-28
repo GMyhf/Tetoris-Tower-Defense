@@ -308,15 +308,24 @@ class Game:
         self.toast_timer = 1.6
 
     def demolish_at(self, pos):
-        """右键拆除一格塔，返还部分金币。用来在后期把弱塔换成强塔。"""
+        """右键拆除**整块**方块（一次拆掉属于同一块的所有格子），返还部分金币。"""
         cell = self.screen_to_cell(pos)
         info = self.board.blocks.get(cell)
         if info is None:
             return
-        refund = int(C.COST[info["kind"]] * C.DEMOLISH_REFUND)
-        self.board.remove_cell(*cell)
+        pid = info.get("pid")
+        group = [c for c, v in self.board.blocks.items() if v.get("pid") == pid]
+        if not group:
+            return
+        star = max(self.board.blocks[c]["star"] for c in group)
+        # 星级越高，拆掉时返还越多（一块满星=5 块的投入）
+        rate = C.DEMOLISH_REFUND + 0.3 * (star - 1)
+        refund = int(C.COST[info["kind"]] * rate)
+        for c in group:
+            self.board.remove_cell(*c)
         self.gold += refund
-        self._show_toast(f"拆除 {C.KIND_NAME[info['kind']]}  +{refund} 金")
+        self._show_toast(f"拆除 {C.KIND_NAME[info['kind']]}{star}★（{len(group)} 格）"
+                         f"  +{refund} 金")
 
     # ==================================================================
     # 每帧更新

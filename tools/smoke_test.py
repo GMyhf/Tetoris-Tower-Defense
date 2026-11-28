@@ -371,12 +371,61 @@ def test_catapult():
     check("目标死后弹道连续（无瞬移）", jump < 1.0, f"单帧最大位移={jump:.2f} 格")
 
 
+def test_controls():
+    """狂怒继承 + 整块拆除。"""
+    print("\n=== 控制自检 ===")
+    from game.combat import Combat, Monster
+    from game import config as C
+    from game import pieces
+    from main import Game
+
+    # 狂怒之后才出场的怪也必须是狂怒的
+    c = Combat(Board())
+    c.state, c.wave, c.wave_timer = "wave", 5, 0.001
+    c.queue = ["walk"]
+    c.update(1 / 60)
+    c.queue = ["walk", "fly"]
+    c.spawn_timer = 0.0
+    for _ in range(30):
+        c.update(1 / 60)
+    late = [m for m in c.monsters]
+    check("狂怒后出场的怪也是狂怒的",
+          bool(late) and all(m.enraged for m in late),
+          f"{[(m.kind, m.enraged) for m in late]}")
+
+    # 飞行怪必须能真的打到核心（曾经飞到位就悬停不动）
+    c2 = Combat(Board())
+    c2.state, c2.wave, c2.wave_timer = "wave", 3, 30.0
+    c2.monsters = [Monster("fly", 10.0, C.MARCH_ROW - 12.0)]
+    hp0 = c2.hp
+    for _ in range(int(60 * 12)):
+        c2.update(1 / 60)
+    check("飞行怪能打到核心", c2.hp < hp0, f"{hp0:.0f} -> {c2.hp:.0f}")
+
+    # 右键拆除：一次拆掉整块（4 格），不是一格
+    g = Game(seed=5, sandbox=True)
+    g.start_game()
+    o = ((0, 0), (1, 0), (0, 1), (1, 1))
+    r = g.board.simulate_landing(o, 19, 0, "rifle")
+    g.board.place(pieces.Piece("O", o, "rifle"), r["x"], r["y"])
+    cell = next(iter(g.board.blocks))
+    src, sc, cam_x = g._camera()
+    sp = (cam_x + (cell[0] * C.CELL + 16) * sc,
+          (cell[1] * C.CELL + 16 - src.top) * sc)
+    g.demolish_at(sp)
+    check("右键一次拆掉整块", g.board.count() == 0, f"剩余 {g.board.count()} 格")
+    check("拆除会返还金币", g.gold > C.START_GOLD, f"金币 {g.gold}")
+
+    pygame.quit()
+
+
 if __name__ == "__main__":
     test_rules()
     test_render()
     test_input()
     test_combat()
     test_catapult()
+    test_controls()
     print("\n=== 结论 ===")
     if FAILS:
         print("失败项：" + "、".join(FAILS))
