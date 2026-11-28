@@ -1,0 +1,271 @@
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+
+这样规则（board.py）和表现（view.py）完全分离，
+后面接怪物、塔的攻击时不会互相污染。
+"""
+
+import os
+
+import pygame
+
+from . import config as C
+
+_FONT_CACHE = {}
+_FONT_PATHS = [
+    r"C:\Windows\Fonts\msyh.ttc",      # 微软雅黑
+    r"C:\Windows\Fonts\msyhbd.ttc",
+    r"C:\Windows\Fonts\simhei.ttf",
+]
+
+
+def get_font(size, bold=False):
+    """优先加载中文字体，找不到就退回 pygame 默认字体。"""
+    key = (size, bold)
+    if key in _FONT_CACHE:
+        return _FONT_CACHE[key]
+
+    font = None
+    for path in _FONT_PATHS:
+        if os.path.exists(path):
+            try:
+                font = pygame.font.Font(path, size)
+                break
+            except Exception:
+                continue
+    if font is None:
+        font = pygame.font.SysFont("microsoftyahei,simhei,arial", size, bold=bold)
+    _FONT_CACHE[key] = font
+    return font
+
+
+def text(surf, s, pos, size=18, color=C.TEXT, bold=False, align="left"):
+    img = get_font(size, bold).render(s, True, color)
+    rect = img.get_rect()
+    if align == "center":
+        rect.midtop = pos
+    elif align == "right":
+        rect.topright = pos
+    else:
+        rect.topleft = pos
+    surf.blit(img, rect)
+    return rect
+
+
+def cell_rect(x, y, pad=1):
+    return pygame.Rect(x * C.CELL + pad, y * C.CELL + pad,
+                       C.CELL - pad * 2, C.CELL - pad * 2)
+
+
+def _block_face(surf, rect, color, radius=4):
+    """一个方块格子的统一画法：填充 + 亮边框 + 顶部高光。"""
+    pygame.draw.rect(surf, color, rect, border_radius=radius)
+    light = tuple(min(255, c + 45) for c in color)
+    dark = tuple(max(0, c - 60) for c in color)
+    pygame.draw.rect(surf, dark, rect, width=2, border_radius=radius)
+    pygame.draw.line(surf, light, (rect.x + 3, rect.y + 2),
+                     (rect.right - 4, rect.y + 2), 2)
+
+
+# ----------------------------------------------------------------------
+# 背景 / 地基 / 已放置方块
+# ----------------------------------------------------------------------
+def draw_background(surf, board):
+    surf.fill(C.BG)
+
+    # 建造区底色
+    build = pygame.Rect(C.BUILD_X0 * C.CELL, 0,
+                        (C.BUILD_X1 - C.BUILD_X0 + 1) * C.CELL, C.GROUND_ROW * C.CELL)
+    pygame.draw.rect(surf, C.BUILD_TINT, build)
+
+    # 网格线
+    for x in range(C.BUILD_X0, C.BUILD_X1 + 2):
+        px = x * C.CELL
+        pygame.draw.line(surf, C.GRID_LINE, (px, 0), (px, C.GROUND_ROW * C.CELL))
+    for y in range(0, C.GROUND_ROW + 1):
+        py = y * C.CELL
+        pygame.draw.line(surf, C.GRID_LINE, (C.BUILD_X0 * C.CELL, py),
+                         ((C.BUILD_X1 + 1) * C.CELL, py))
+
+    # 建造区左右边界的强调线
+    for x in (C.BUILD_X0, C.BUILD_X1 + 1):
+        px = x * C.CELL
+        pygame.draw.line(surf, (60, 78, 110), (px, 0), (px, C.GROUND_ROW * C.CELL), 2)
+
+
+def draw_ground(surf, board):
+    for x in range(C.COLS):
+        cell = pygame.Rect(x * C.CELL, C.GROUND_ROW * C.CELL, C.CELL, C.CELL)
+        if x in board.holes:
+            pygame.draw.rect(surf, C.HOLE, cell)
+            continue
+        # 建造区下方是"地基"，两侧是普通地面，颜色区分开
+        if board.in_build(x):
+            pygame.draw.rect(surf, C.FOUNDATION, cell)
+            edge = C.FOUNDATION_EDGE
+        else:
+            pygame.draw.rect(surf, C.GROUND, cell)
+            edge = C.GROUND_EDGE
+        pygame.draw.line(surf, edge, (cell.left + 2, cell.top + 2),
+                         (cell.right - 3, cell.top + 2), 2)
+
+    # 地面以下的泥土
+    under = pygame.Rect(0, (C.GROUND_ROW + 1) * C.CELL, C.WIDTH,
+                        (C.ROWS - C.GROUND_ROW - 1) * C.CELL)
+    pygame.draw.rect(surf, C.GROUND_DARK, under)
+
+
+def draw_blocks(surf, board):
+    for (x, y), info in board.blocks.items():
+        color = C.KIND_COLOR[info["kind"]]
+        _block_face(surf, cell_rect(x, y), color)
+
+    # 塔的安装点：同一块方块共用一个中心，只画一次
+    drawn = set()
+    for (x, y), info in board.blocks.items():
+        center = info["center"]
+        if center in drawn:
+            continue
+        drawn.add(center)
+        cx = int(center[0] * C.CELL)
+        cy = int(center[1] * C.CELL)
+        pygame.draw.circle(surf, (255, 255, 255), (cx, cy), 4)
+        pygame.draw.circle(surf, C.KIND_COLOR[info["kind"]], (cx, cy), 2)
+
+
+def draw_core(surf, board, hp_ratio=1.0):
+    for (x, y) in sorted(board.core):
+        rect = cell_rect(x, y)
+        pygame.draw.rect(surf, C.CORE_DARK, rect, border_radius=5)
+        inner = rect.inflate(-8, -8)
+        pygame.draw.rect(surf, C.CORE_COLOR, inner, border_radius=3)
+
+    # 核心中间的菱形标记
+    cx = (C.CORE_X + C.CORE_W / 2) * C.CELL
+    cy = (C.CORE_Y + C.CORE_H / 2) * C.CELL
+    r = 13
+    points = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+    pygame.draw.polygon(surf, (255, 245, 200), points)
+    if hp_ratio < 0.35:
+        pygame.draw.polygon(surf, (255, 90, 90), points, 3)
+
+
+# ----------------------------------------------------------------------
+# 正在下落的方块 + 落点预览
+# ----------------------------------------------------------------------
+def draw_piece(surf, piece):
+    color = C.KIND_COLOR[piece.kind]
+    for (x, y) in piece.pts():
+        rect = cell_rect(x, y)
+        _block_face(surf, rect, color)
+        pygame.draw.rect(surf, (255, 255, 255), rect, width=1, border_radius=4)
+
+
+def draw_ghost(surf, board, piece):
+    """落点预览：半透明幽灵块 + 失败格子的红叉。
+
+    规则说明书 4.2 明确要求这个功能是强制的 ——
+    放错就永久损失金币，玩家必须能提前看见后果。
+    """
+    land_y = board.landing_y(piece.cells, piece.x, piece.y)
+    ghost = piece.copy_at(piece.x, land_y)
+    bad = set(board.bad_cells(piece.cells, piece.x, land_y))
+
+    color = C.KIND_COLOR[piece.kind]
+    for (x, y) in ghost.pts():
+        rect = cell_rect(x, y, pad=2)
+        layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+        fill = (90, 20, 20, 150) if (x, y) in bad else (*color, 65)
+        layer.fill(fill)
+        surf.blit(layer, rect.topleft)
+        edge = C.BAD if (x, y) in bad else C.GHOST
+        pygame.draw.rect(surf, edge, rect, width=1, border_radius=3)
+
+        if (x, y) in bad:
+            pygame.draw.line(surf, C.BAD, rect.topleft, rect.bottomright, 3)
+            pygame.draw.line(surf, C.BAD, rect.topright, rect.bottomleft, 3)
+    return land_y, bool(bad)
+
+
+# ----------------------------------------------------------------------
+# 特效：碎裂粒子 + 飘字
+# ----------------------------------------------------------------------
+def draw_effects(surf, particles, floaters):
+    for p in particles:
+        alpha = max(0, min(255, int(255 * p["life"] / p["max_life"])))
+        size = max(1, int(p["size"] * (p["life"] / p["max_life"])))
+        layer = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+        pygame.draw.rect(layer, (*p["color"], alpha), (0, 0, size * 2, size * 2),
+                         border_radius=2)
+        surf.blit(layer, (p["x"] - size, p["y"] - size))
+
+    for f in floaters:
+        alpha = max(0, min(255, int(255 * f["life"] / f["max_life"])))
+        img = get_font(f.get("size", 20), True).render(f["text"], True, f["color"])
+        img.set_alpha(alpha)
+        surf.blit(img, (f["x"] - img.get_width() // 2, f["y"]))
+
+
+# ----------------------------------------------------------------------
+# HUD
+# ----------------------------------------------------------------------
+def draw_hud(surf, state):
+    hp_ratio = max(0.0, state["hp"] / C.CORE_MAX_HP)
+
+    # 血条
+    bar_bg = pygame.Rect(24, 26, 250, 20)
+    pygame.draw.rect(surf, (44, 30, 34), bar_bg, border_radius=6)
+    fill = bar_bg.copy()
+    fill.width = int(bar_bg.width * hp_ratio)
+    color = (90, 220, 130) if hp_ratio > 0.5 else ((250, 200, 80) if hp_ratio > 0.25 else (240, 80, 80))
+    pygame.draw.rect(surf, color, fill, border_radius=6)
+    pygame.draw.rect(surf, (120, 130, 150), bar_bg, width=2, border_radius=6)
+    text(surf, f"基地 {state['hp']} / {C.CORE_MAX_HP}", (24, 52), 16, C.TEXT_DIM)
+
+    # 金币
+    text(surf, "金币", (24, 84), 16, C.TEXT_DIM)
+    gold_color = (250, 210, 110) if state["gold"] >= 0 else (250, 90, 90)
+    text(surf, str(state["gold"]), (68, 80), 26, gold_color, bold=True)
+    if state.get("sandbox"):
+        text(surf, "沙盒", (150, 92), 15, C.TEXT_DIM)
+
+    # 波次
+    text(surf, f"波次 {state['wave']} / {state['wave_total']}", (24, 120), 16, C.TEXT_DIM)
+
+    # 下一块预览
+    box = pygame.Rect(C.WIDTH - 210, 24, 186, 118)
+    pygame.draw.rect(surf, C.PANEL, box, border_radius=10)
+    pygame.draw.rect(surf, (52, 60, 80), box, width=2, border_radius=10)
+    text(surf, "下一块", (box.x + 14, box.y + 10), 16, C.TEXT_DIM)
+
+    nxt = state.get("next")
+    if nxt is not None:
+        w, h = nxt.width(), nxt.height()
+        s = 26
+        ox = box.centerx - w * s // 2
+        oy = box.y + 44 + (54 - h * s) // 2
+        for dx, dy in nxt.cells:
+            r = pygame.Rect(ox + dx * s, oy + dy * s, s, s)
+            pygame.draw.rect(surf, C.KIND_COLOR[nxt.kind], r, border_radius=3)
+            pygame.draw.rect(surf, (0, 0, 0, 60), r, width=1, border_radius=3)
+        text(surf, C.KIND_NAME[nxt.kind], (box.right - 14, box.y + 10), 16,
+             C.KIND_COLOR[nxt.kind], align="right")
+
+    # 底部操作提示
+    hint = "← → 移动    ↓ 加速    空格 落底    ESC 退出"
+    rect = text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")
+    # 提示条背景压在画面最下方，不遮建造区
+    panel = rect.inflate(28, 12)
+    layer = pygame.Surface(panel.size, pygame.SRCALPHA)
+    layer.fill((10, 12, 18, 190))
+    surf.blit(layer, panel.topleft)
+    text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")
+
+    # 临时提示（例如"金币不足"）
+    if state.get("toast"):
+        toast = state["toast"]
+        img_rect = text(surf, toast, (C.WIDTH // 2, 150), 22, (255, 120, 120), bold=True,
+                        align="center")
+        ring = img_rect.inflate(24, 12)
+        pygame.draw.rect(surf, (60, 24, 24), ring, border_radius=8)
+        pygame.draw.rect(surf, (200, 70, 70), ring, width=2, border_radius=8)
+        text(surf, toast, (C.WIDTH // 2, 150), 22, (255, 140, 140), bold=True, align="center")

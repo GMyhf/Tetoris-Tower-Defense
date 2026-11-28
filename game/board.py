@@ -1,0 +1,121 @@
+"""棋盘 / 落位判定 / 重心稳定判定。
+
+对应《规则说明书》第 4 章。这里没有任何物理引擎，
+全部是格子级的离散判定，因此行为完全可预测、可单步调试。
+"""
+
+from . import config as C
+
+
+class Board:
+    """建造区、地基、核心与已放置方块的集合。"""
+
+    def __init__(self):
+        self.blocks = {}    # (x, y) -> {"kind": str, "center": (cx, cy)}
+        self.holes = set()  # 地基镂空的列 x（本原型默认没有）
+        self.core = {
+            (x, y)
+            for x in range(C.CORE_X, C.CORE_X + C.CORE_W)
+            for y in range(C.CORE_Y, C.CORE_Y + C.CORE_H)
+        }
+
+    # ------------------------------------------------------------------
+    # 查询
+    # ------------------------------------------------------------------
+    def in_build(self, x):
+        """x 是否在建造区横向范围内。"""
+        return C.BUILD_X0 <= x <= C.BUILD_X1
+
+    def is_floor(self, x, y):
+        """该格是否是地面（含建造区外的普通地面，不含镂空）。"""
+        return y == C.GROUND_ROW and x not in self.holes
+
+    def is_solid(self, x, y):
+        """碰撞用：越界、地面、核心、已有方块都算实体。"""
+        if x < 0 or x >= C.COLS or y >= C.ROWS:
+            return True
+        if self.is_floor(x, y):
+            return True
+        if (x, y) in self.core:
+            return True
+        return (x, y) in self.blocks
+
+    def is_support(self, x, y):
+        """支撑判定用：只认真实存在的实体，越界不算支撑。"""
+        if not (0 <= x < C.COLS and 0 <= y < C.ROWS):
+            return False
+        return self.is_floor(x, y) or (x, y) in self.core or (x, y) in self.blocks
+
+    # ------------------------------------------------------------------
+    # 下落与落位
+    # ------------------------------------------------------------------
+    def landing_y(self, cells, ax, ay):
+        """从 ay 开始逐格下落，返回停止时的 y 偏移。"""
+        while not any(self.is_solid(ax + dx, ay + dy + 1) for dx, dy in cells):
+            ay += 1
+        return ay
+
+    def can_move_down(self, cells, ax, ay):
+        return not any(self.is_solid(ax + dx, ay + dy + 1) for dx, dy in cells)
+
+    def can_move_side(self, cells, ax, ay, step):
+        return not any(self.is_solid(ax + dx + step, ay + dy) for dx, dy in cells)
+
+    # ------------------------------------------------------------------
+    # 合法性 + 重心稳定判定（规则说明书 4.4）
+    # ------------------------------------------------------------------
+    def supports_of(self, pts):
+        return [(x, y + 1) for (x, y) in pts if self.is_support(x, y + 1)]
+
+    def is_stable(self, pts):
+        """整块重心必须落在实际支撑点的水平跨度之内。
+
+        支撑区间不要求连续 —— 允许跨过镂空架桥，这是设计上的进阶技巧。
+        """
+        sups = self.supports_of(pts)
+        if not sups:
+            return False
+        center_x = sum(x + 0.5 for x, _ in pts) / len(pts)
+        lo = min(x for x, _ in sups)
+        hi = max(x for x, _ in sups) + 1
+        return lo - 1e-9 <= center_x <= hi + 1e-9
+
+    def evaluate(self, cells, ax, ay):
+        """返回 (是否合法, 失败原因)。原因用于 HUD 提示和调试。"""
+        pts = [(ax + dx, ay + dy) for dx, dy in cells]
+
+        if any(y > C.GROUND_ROW for _, y in pts):
+            return False, "跌落"          # 穿过镂空掉到地面以下
+        if any(not self.in_build(x) for x, _ in pts):
+            return False, "越界"          # 落出建造区横向范围
+        if any((x, y) in self.blocks or (x, y) in self.core for x, y in pts):
+            return False, "重叠"          # 正常不会发生，防御性判断
+        if not self.is_stable(pts):
+            return False, "倾倒"          # 重心落在支撑区间之外
+        return True, ""
+
+    def bad_cells(self, cells, ax, ay):
+        """预览用：返回"落位后会失败"的格子列表（用于画红叉）。"""
+        ok, reason = self.evaluate(cells, ax, ay)
+        pts = [(ax + dx, ay + dy) for dx, dy in cells]
+        if ok:
+            return []
+
+        if reason in ("跌落", "越界"):
+            return pts
+        if reason == "倾倒":
+            # 只把悬挑出去、没有支撑的格子标红，画面上更精确
+            out = [p for p in pts if not self.is_support(p[0], p[1] + 1)]
+            return out or pts
+        return pts
+
+    # ------------------------------------------------------------------
+    # 写入
+    # ------------------------------------------------------------------
+    def place(self, piece, ax, ay):
+        center = piece.center_at(ax, ay)
+        for (x, y) in piece.pts_at(ax, ay):
+            self.blocks[(x, y)] = {"kind": piece.kind, "center": center}
+
+    def count(self):
+        return len(self.blocks)

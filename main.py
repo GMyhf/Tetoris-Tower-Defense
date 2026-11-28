@@ -1,0 +1,248 @@
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+
+本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
+  1. 网格 + 地基 + 核心 + 血条
+  2. 方块生成、左右移动、重力下落、落位写入
+  3. 重心稳定判定 + 落点预览 + 碎裂反馈
+
+尚未实现：怪物、塔的攻击、波次、金币收入（下一步）。
+
+运行：
+    .venv\\Scripts\\python.exe main.py
+"""
+
+import random
+import sys
+
+import pygame
+
+from game import config as C
+from game import pieces, view
+from game.board import Board
+
+
+class Game:
+    def __init__(self, seed=None, headless=False, sandbox=True):
+        pygame.init()
+        self.headless = headless
+        self.sandbox = sandbox   # 原型阶段默认沙盒：不扣金币，方便试手感
+        self.screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT))
+        pygame.display.set_caption("塔防俄罗斯方块 · 原型 v0.1")
+        self.clock = pygame.time.Clock()
+        pygame.key.set_repeat(170, 55)
+
+        self.rng = random.Random(seed)
+        self.board = Board()
+
+        self.gold = C.START_GOLD
+        self.hp = C.CORE_MAX_HP
+        self.wave = 0
+        self.wave_total = 15
+
+        self.particles = []
+        self.floaters = []
+        self.toast = None
+        self.toast_timer = 0.0
+
+        # 统计（原型阶段用来肉眼验证规则是否正确）
+        self.placed = 0
+        self.shattered = 0
+        self.reasons = {}
+
+        self.running = True
+        self.next_piece = pieces.random_piece(self.rng)
+        self.piece = None
+        self.fall_timer = 0.0
+        self.soft_drop = False
+        self._spawn()
+
+    # ==================================================================
+    # 方块生命周期
+    # ==================================================================
+    def _spawn(self):
+        p = self.next_piece
+        self.next_piece = pieces.random_piece(self.rng)
+        ax = (C.BUILD_X0 + C.BUILD_X1 + 1) // 2 - p.width() // 2
+        self.piece = p.copy_at(ax, 0)
+        self.fall_timer = 0.0
+
+    def move(self, step):
+        if self.piece and self.board.can_move_side(self.piece.cells, self.piece.x,
+                                                  self.piece.y, step):
+            self.piece.x += step
+
+    def step_down(self):
+        """下落一格；无法下落则落位结算。返回是否仍在空中。"""
+        if self.piece is None:
+            return False
+        if self.board.can_move_down(self.piece.cells, self.piece.x, self.piece.y):
+            self.piece.y += 1
+            return True
+        self._settle()
+        return False
+
+    def hard_drop(self):
+        if self.piece is None:
+            return
+        while self.board.can_move_down(self.piece.cells, self.piece.x, self.piece.y):
+            self.piece.y += 1
+        self._settle()
+
+    def _settle(self):
+        p = self.piece
+        ok, reason = self.board.evaluate(p.cells, p.x, p.y)
+        cost = C.COST[p.kind]
+        if not self.sandbox:
+            self.gold -= cost
+
+        if ok:
+            self.board.place(p, p.x, p.y)
+            self.placed += 1
+            if not self.sandbox:
+                self._float(f"-{cost}", p, (250, 210, 110))
+        else:
+            self.shattered += 1
+            self.reasons[reason] = self.reasons.get(reason, 0) + 1
+            self._shatter(p)
+            self._float(reason if self.sandbox else f"-{cost}  {reason}", p, (255, 110, 110))
+
+        if not self.sandbox and self.gold < 0:
+            self._show_toast("金币不足！")
+
+        self.piece = None
+        self._spawn()
+
+    # ==================================================================
+    # 特效
+    # ==================================================================
+    def _float(self, s, piece, color):
+        cx, cy = piece.center()
+        self.floaters.append({
+            "text": s,
+            "x": int(cx * C.CELL),
+            "y": int(cy * C.CELL),
+            "life": 0.85,
+            "max_life": 0.85,
+            "color": color,
+            "size": 20,
+        })
+
+    def _shatter(self, piece):
+        color = C.KIND_COLOR[piece.kind]
+        for (x, y) in piece.pts():
+            for _ in range(5):
+                self.particles.append({
+                    "x": x * C.CELL + C.CELL / 2 + self.rng.uniform(-8, 8),
+                    "y": y * C.CELL + C.CELL / 2 + self.rng.uniform(-8, 8),
+                    "vx": self.rng.uniform(-160, 160),
+                    "vy": self.rng.uniform(-260, -40),
+                    "life": 0.7,
+                    "max_life": 0.7,
+                    "color": color,
+                    "size": self.rng.uniform(2, 5),
+                })
+
+    def _show_toast(self, msg):
+        self.toast = msg
+        self.toast_timer = 1.6
+
+    # ==================================================================
+    # 每帧更新
+    # ==================================================================
+    def update(self, dt):
+        if self.piece is not None:
+            self.fall_timer += dt
+            interval = C.SOFT_DROP_INTERVAL if self.soft_drop else C.FALL_INTERVAL
+            if self.fall_timer >= interval:
+                self.fall_timer = 0.0
+                self.step_down()
+
+        for p in self.particles:
+            p["life"] -= dt
+            p["vy"] += 900 * dt
+            p["x"] += p["vx"] * dt
+            p["y"] += p["vy"] * dt
+        self.particles = [p for p in self.particles if p["life"] > 0]
+
+        for f in self.floaters:
+            f["life"] -= dt
+            f["y"] -= 34 * dt
+        self.floaters = [f for f in self.floaters if f["life"] > 0]
+
+        if self.toast_timer > 0:
+            self.toast_timer -= dt
+            if self.toast_timer <= 0:
+                self.toast = None
+
+    # ==================================================================
+    # 绘制
+    # ==================================================================
+    def draw(self):
+        view.draw_background(self.screen, self.board)
+        view.draw_ground(self.screen, self.board)
+        view.draw_blocks(self.screen, self.board)
+        view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
+
+        if self.piece is not None:
+            view.draw_ghost(self.screen, self.board, self.piece)
+            view.draw_piece(self.screen, self.piece)
+
+        view.draw_effects(self.screen, self.particles, self.floaters)
+
+        view.draw_hud(self.screen, {
+            "hp": self.hp,
+            "gold": self.gold,
+            "wave": self.wave,
+            "wave_total": self.wave_total,
+            "next": self.next_piece,
+            "toast": self.toast,
+            "sandbox": self.sandbox,
+        })
+
+        stats = f"已放置 {self.placed}   碎裂 {self.shattered}"
+        if self.reasons:
+            stats += "  (" + "  ".join(f"{k}{v}" for k, v in self.reasons.items()) + ")"
+        view.text(self.screen, stats, (24, C.HEIGHT - 32), 15, C.TEXT_DIM)
+
+    # ==================================================================
+    # 主循环
+    # ==================================================================
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                self.running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_ESCAPE, pygame.K_q):
+                    self.running = False
+                elif event.key == pygame.K_LEFT:
+                    self.move(-1)
+                elif event.key == pygame.K_RIGHT:
+                    self.move(1)
+                elif event.key == pygame.K_DOWN:
+                    self.soft_drop = True
+                elif event.key == pygame.K_SPACE:
+                    self.hard_drop()
+            elif event.type == pygame.KEYUP:
+                if event.key == pygame.K_DOWN:
+                    self.soft_drop = False
+
+    def run(self):
+        while self.running:
+            dt = self.clock.tick(60) / 1000.0
+            self.handle_events()
+            self.update(dt)
+            self.draw()
+            pygame.display.flip()
+        pygame.quit()
+
+
+def main():
+    seed = None
+    if "--seed" in sys.argv:
+        seed = int(sys.argv[sys.argv.index("--seed") + 1])
+    sandbox = "--economy" not in sys.argv
+    Game(seed=seed, sandbox=sandbox).run()
+
+
+if __name__ == "__main__":
+    main()
