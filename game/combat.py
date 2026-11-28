@@ -1,4 +1,4 @@
-"""战斗系统：塔、怪物、波次。
+﻿"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -125,6 +125,8 @@ class Combat:
         self._collect_dead()
 
     def _fire(self, info, cx, cy, dt):
+        if info.get("dead"):
+            return                      # 小人被消掉的残块，不再有任何功能
         info["cd"] = info.get("cd", 0.0) - dt
         if info["cd"] > 0:
             return

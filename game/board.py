@@ -1,4 +1,4 @@
-﻿"""棋盘 / 落位判定 / 重心稳定判定。
+"""棋盘 / 落位判定 / 重心稳定判定。
 
 对应《规则说明书》第 4 章。这里没有任何物理引擎，
 全部是格子级的离散判定，因此行为完全可预测、可单步调试。
@@ -193,11 +193,24 @@ class Board:
                 info = self.blocks.pop((x, y), None)
                 if info:
                     cleared.append((x, y, info))
+
+        # 小人本身被消掉的那几块 → 剩下的残块从此没有功能
+        dead_pids = {info["pid"] for (x, y, info) in cleared
+                     if info.get("unit") == (x, y)}
+
         shifted = {}
         for (x, y), info in self.blocks.items():
             drop = sum(1 for r in rows if r > y)   # 下方消掉几行就下移几格
             shifted[(x, y + drop)] = info
         self.blocks = shifted
+
+        # 小人的坐标跟着一起下移
+        for info in shifted.values():
+            u = info.get("unit")
+            if u is not None:
+                info["unit"] = (u[0], u[1] + sum(1 for r in rows if r > u[1]))
+            if info["pid"] in dead_pids:
+                info["dead"] = True
         return cleared, len(rows)
 
     def base_contacts(self, extra_cells=()):
@@ -308,9 +321,14 @@ class Board:
         mx = min(x for x, _ in pts)
         my = min(y for _, y in pts)
         shape = tuple(sorted((x - mx, y - my) for x, y in pts))
+        # 这块的"小人"站在离质心最近的那一格 —— 它决定了整块的功能
+        gx = sum(x for x, _ in pts) / len(pts)
+        gy = sum(y for _, y in pts) / len(pts)
+        unit = min(pts, key=lambda c: (c[0] - gx) ** 2 + (c[1] - gy) ** 2)
         for (x, y) in pts:
             self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid,
-                                   "rot": getattr(piece, "rot", 0), "shape": shape}
+                                   "rot": getattr(piece, "rot", 0), "shape": shape,
+                                   "unit": unit}
 
     def merge_target(self, cells, ax, ay, kind=None):
         """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**，且完全覆盖那一块。

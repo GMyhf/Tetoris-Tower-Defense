@@ -255,17 +255,7 @@ class Game:
             return
         for (_, _, info) in cleared:
             self.combat.absorb(info)
-        self._show_toast(f"消行 ×{rows}！{len(cleared)} 座塔并入核心")
-        cx = (C.PLATFORM_X0 + C.PLATFORM_X1 + 1) / 2.0
-        self.floaters.append({
-            "text": f"消行 ×{rows}",
-            "x": int(cx * C.CELL),
-            "y": int((C.PLATFORM_ROW - 6) * C.CELL),
-            "life": 1.6,
-            "max_life": 1.6,
-            "color": (255, 226, 120),
-            "size": 30,
-        })
+        # 不加文字提示，消掉就行
 
     # ==================================================================
     # 坍塌

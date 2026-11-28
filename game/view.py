@@ -378,9 +378,14 @@ def draw_blocks(surf, board):
         cells = [(x, y) for x, y, _ in items]
         info = items[0][2]
         color = C.KIND_COLOR[info["kind"]]
-        _draw_mass(surf, cells, color, outline=(255, 255, 255), outline_w=2)
-        _piece_unit(surf, cells, info["kind"], info.get("star", 1), mid,
-                    rot=info.get("rot", 0))
+        dead = info.get("dead")
+        _draw_mass(surf, cells, color, alpha=110 if dead else None,
+                   outline=(255, 255, 255), outline_w=2)
+        # 小人还在的那块才有功能、才画小人；小人被消掉了就只剩残块
+        unit = info.get("unit")
+        if not dead and (unit is None or unit in cells):
+            _piece_unit(surf, cells, info["kind"], info.get("star", 1), mid,
+                        rot=info.get("rot", 0))
 
 
 def draw_debris(surf, debris):
@@ -397,9 +402,13 @@ def draw_debris(surf, debris):
 
 
 def draw_beams(surf, beams):
-    """塔的攻击表现：远程是一道细线，近战是一圈闪光。"""
+    """塔的攻击表现：远程是一道细线，近战是一圈闪光。
+
+    注意：不要给每根光束都新建一张全屏 Surface —— 一帧几十根光束时
+    那是上百 MB 的内存分配，会直接把帧率拖死。
+    """
     for (x1, y1, x2, y2, life, color) in beams:
-        a = max(0, min(255, int(255 * min(1.0, life / 0.12))))
+        a = max(30, min(255, int(255 * min(1.0, life / 0.12))))
         p1 = (x1 * C.CELL, y1 * C.CELL)
         p2 = (x2 * C.CELL, y2 * C.CELL)
         if abs(p1[0] - p2[0]) < 1 and abs(p1[1] - p2[1]) < 1:
@@ -408,9 +417,9 @@ def draw_beams(surf, beams):
             pygame.draw.circle(lay, (*color, a), (r, r), r, 3)
             surf.blit(lay, (p1[0] - r, p1[1] - r))
         else:
-            lay = pygame.Surface((C.WIDTH, C.WORLD_H), pygame.SRCALPHA)
-            pygame.draw.line(lay, (*color, a), p1, p2, 2)
-            surf.blit(lay, (0, 0))
+            k = a / 255.0
+            pygame.draw.line(surf, (int(color[0] * k), int(color[1] * k),
+                                    int(color[2] * k)), p1, p2, 2)
 
 
 # 怪物像素图：'b' 身体色、'd' 暗部、'e' 眼睛、'#' 描边
