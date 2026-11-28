@@ -193,29 +193,45 @@ def draw_piece(surf, piece):
 
 
 def draw_ghost(surf, board, piece):
-    """落点预览：半透明幽灵块 + 失败格子的红叉。
+    """落点预览：半透明幽灵块 + 失败格子的红叉 + 滑落提示。
 
     规则说明书 4.2 明确要求这个功能是强制的 ——
     放错就永久损失金币，玩家必须能提前看见后果。
     """
-    land_y = board.landing_y(piece.cells, piece.x, piece.y)
-    ghost = piece.copy_at(piece.x, land_y)
-    bad = set(board.bad_cells(piece.cells, piece.x, land_y))
+    res = board.simulate_landing(piece.cells, piece.x, piece.y)
+    ghost = piece.copy_at(res["x"], res["y"])
+    bad = set() if res["ok"] else set(ghost.pts())
 
     color = C.KIND_COLOR[piece.kind]
+    slid = res["slid"]
+
     for (x, y) in ghost.pts():
         rect = cell_rect(x, y, pad=2)
         layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
         fill = (110, 24, 24, 175) if (x, y) in bad else (*color, 90)
         layer.fill(fill)
         surf.blit(layer, rect.topleft)
-        edge = C.BAD if (x, y) in bad else C.GHOST
-        pygame.draw.rect(surf, edge, rect, width=1, border_radius=3)
+        edge = C.BAD if (x, y) in bad else ((255, 170, 60) if slid else C.GHOST)
+        pygame.draw.rect(surf, edge, rect, width=1 if not slid else 2, border_radius=3)
 
         if (x, y) in bad:
             pygame.draw.line(surf, C.BAD, rect.topleft, rect.bottomright, 3)
             pygame.draw.line(surf, C.BAD, rect.topright, rect.bottomleft, 3)
-    return land_y, bool(bad)
+
+    # 会滑落时，画一个从当前列指向真实落点的箭头
+    if slid and res["x"] != piece.x:
+        ay = max(12, res["y"] * C.CELL - 12)
+        x0 = int((piece.x + 0.5) * C.CELL)
+        x1 = int((res["x"] + piece.width() / 2) * C.CELL)
+        pygame.draw.line(surf, (255, 170, 60), (x0, ay), (x1, ay), 2)
+        d = 1 if x1 > x0 else -1
+        pygame.draw.polygon(surf, (255, 170, 60),
+                            [(x1, ay), (x1 - 9 * d, ay - 5), (x1 - 9 * d, ay + 5)])
+        tp = (min(x0, x1) + max(x0, x1)) // 2
+        img = get_font(15, True).render("滑落", True, (255, 190, 90))
+        surf.blit(img, (tp - img.get_width() // 2, ay - 22))
+
+    return res
 
 
 # ----------------------------------------------------------------------

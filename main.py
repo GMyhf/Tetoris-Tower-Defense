@@ -90,7 +90,11 @@ class Game:
 
     def _settle(self):
         p = self.piece
-        ok, reason = self.board.evaluate(p.cells, p.x, p.y)
+        # 真·落位：可能因为重心失衡而滑落到相邻列
+        res = self.board.simulate_landing(p.cells, p.x, p.y)
+        ok, reason = res["ok"], res["reason"]
+        slid = res["slid"]
+        p.x, p.y = res["x"], res["y"]
         cost = C.COST[p.kind]
         if not self.sandbox:
             self.gold -= cost
@@ -98,7 +102,9 @@ class Game:
         if ok:
             self.board.place(p, p.x, p.y)
             self.placed += 1
-            if not self.sandbox:
+            if slid:
+                self._float("滑落", p, (255, 170, 60))
+            elif not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
         else:
             self.shattered += 1

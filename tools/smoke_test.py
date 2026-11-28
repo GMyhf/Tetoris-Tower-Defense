@@ -100,6 +100,19 @@ def test_rules():
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0)], 21, 17)
     check("底座足够宽时同样的结构不倾覆", ok, f"reason={reason}")
 
+    # 10. 落位补偿：右臂架在核心左上角的 L 形，应当滑落而不是卡在半空
+    b = Board()
+    cells = ((0, 0), (0, 1), (0, 2), (1, 1))
+    res = b.simulate_landing(cells, 18, 0)
+    check("右臂架在核心角上的 L 形会滑落到核心左侧站稳",
+          res["ok"] and res["slid"] and res["x"] == 17, f"res={res}")
+
+    # 11. 但滑不出去就该失败：贴着建造区右边界放一个横 I
+    b = Board()
+    res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 26, 0)
+    check("滑不出建造区时仍然判定失败", (not res["ok"]) and res["reason"] == "越界",
+          f"res={res}")
+
 
 def test_render():
     print("\n=== 渲染自检 ===")
@@ -120,19 +133,18 @@ def test_render():
     print(f"  已保存 {p1}")
     print(f"  已放置 {game.placed} 块，碎裂 {game.shattered} 块，金币 {game.gold}")
 
-    # 第二张：悬挑预览（红叉），验证 4.2 的落点预览
+    # 第二张：L 形右臂正好架在核心左上角 —— 应当滑落到核心左侧站稳，而不是卡在半空
     game.board = Board()
-    solid_column(game.board, 14, 17, 19)
-    game.piece = pieces.Piece("I", ((0, 0), (1, 0), (2, 0), (3, 0)), "ranged", 14, 10)
+    game.piece = pieces.Piece("L", ((0, 0), (0, 1), (0, 2), (1, 1)), "melee", 18, 8)
     game.draw()
     p2 = os.path.join(OUT_DIR, "shot_2_preview.png")
     pygame.image.save(game.screen, p2)
     print(f"  已保存 {p2}")
 
-    ok, reason = game.board.evaluate(game.piece.cells, game.piece.x,
-                                     game.board.landing_y(game.piece.cells,
-                                                          game.piece.x, game.piece.y))
-    check("悬挑预览场景确实会判定失败", not ok, f"reason={reason}")
+    res = game.board.simulate_landing(game.piece.cells, game.piece.x, game.piece.y)
+    check("右臂架在核心角上的方块会滑落到相邻列并站稳",
+          res["ok"] and res["slid"] and res["x"] == 17,
+          f"res={res}")
 
     pygame.quit()
 

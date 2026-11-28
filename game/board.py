@@ -152,8 +152,11 @@ class Board:
                 "lo": min(x for x, _ in contacts),
                 "hi": max(x for x, _ in contacts) + 1}
 
-    def evaluate(self, cells, ax, ay):
-        """返回 (是否合法, 失败原因)。原因用于 HUD 提示和调试。"""
+    def check_final(self, cells, ax, ay):
+        """给定一个确定的落点，判断它成不成立；返回 (是否合法, 失败原因)。
+
+        这一步不做任何"滑落"补偿，只回答"这个位置站得住吗"。
+        """
         pts = [(ax + dx, ay + dy) for dx, dy in cells]
 
         if any(y > C.GROUND_ROW for _, y in pts):
@@ -168,6 +171,41 @@ class Board:
         if topple:
             return False, "倾覆"          # 整片结构重心偏出底座，整体翻倒
         return True, ""
+
+    def evaluate(self, cells, ax, ay):
+        return self.check_final(cells, ax, ay)
+
+    def simulate_landing(self, cells, ax, ay=0):
+        """真·落位：下落 → 站不稳就往倾倒方向滑一格 → 再下落，直到站稳。
+
+        这一条是必须的。否则会出现"方块右臂正好架在核心/柱子的一角上，
+        于是卡在半空被判定倾倒"这种反物理的情况 —— 现实中它会翻倒落地。
+        """
+        x = ax
+        for _ in range(48):
+            y = self.landing_y(cells, x, ay)
+            ok, reason = self.check_final(cells, x, y)
+            if ok:
+                return {"x": x, "y": y, "ok": True, "reason": "", "slid": x != ax}
+            if reason != "倾倒":
+                return {"x": x, "y": y, "ok": False, "reason": reason, "slid": x != ax}
+
+            # 倾倒：先看它往哪边翻，然后滑一格
+            pts = [(x + dx, y + dy) for dx, dy in cells]
+            sups = self.supports_of(pts)
+            if not sups:
+                return {"x": x, "y": y, "ok": False, "reason": "越界", "slid": x != ax}
+            com = sum(px + 0.5 for px, _ in pts) / len(pts)
+            lo = min(px for px, _ in sups)
+            hi = max(px for px, _ in sups) + 1
+            step = -1 if com < lo else 1
+            nx = x + step
+            if any(not self.in_build(nx + dx) for dx, _ in cells):
+                return {"x": x, "y": y, "ok": False, "reason": "越界", "slid": True}
+            x = nx
+            ay = 0
+
+        return {"x": x, "y": 0, "ok": False, "reason": "越界", "slid": True}
 
     def bad_cells(self, cells, ax, ay):
         """预览用：返回"落位后会失败"的格子列表（用于画红叉）。"""
