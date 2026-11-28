@@ -73,6 +73,7 @@ WAVE_HP_STEP = 0.18        # 每波线性加成
 WAVE_HP_QUAD = 0.012       # 二次项：后期涨得更快
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 4.0               # 波次间隔秒数
+WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）
 BOSS_WARNING_TIME = 6.0      # Boss 波之前多给的准备时间
 BOSS_BANNER_TIME = 3.0       # WARNING 横幅只显示这么久（比准备时间短）
 BOSS_BANNER_TAIL = 1.2       # 开打后横幅再停留多久

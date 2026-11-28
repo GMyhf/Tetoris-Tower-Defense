@@ -1,4 +1,4 @@
-"""战斗系统：塔、怪物、波次。
+﻿"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -64,7 +64,7 @@ class Combat:
         self.queue = []          # 本波还没出场的怪物类型
         self.spawn_timer = 0.0
         self.wave_timer = 0.0
-        self.gap_timer = 1.5
+        self.gap_timer = C.WAVE_FIRST_GAP
         self.enraged = False
 
         self.hp = C.CORE_MAX_HP
