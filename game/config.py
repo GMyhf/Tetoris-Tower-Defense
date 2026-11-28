@@ -51,7 +51,7 @@ TOWER = {
     "tesla":   {"range": 9.5,  "cooldown": 1.60, "damage": 10, "chain": 3,
                 "chain_range": 3.5, "chain_falloff": 0.7},
     # 治疗：回核心血
-    "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},
+    "heal":    {"range": 0.0,  "cooldown": 3.50, "damage": -12},
 }
 
 STAR_MAX = 5                 # 星级上限
@@ -61,13 +61,13 @@ STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
 # ---------------- 怪物 ----------------
 # 速度单位：格 / 秒
 MONSTER = {
-    "walk":   {"hp": 40, "speed": 2.4, "dmg": 6, "cd": 1.0, "gold": 12},
-    "fly":    {"hp": 28, "speed": 4.6, "dmg": 6, "cd": 1.0, "gold": 15},
-    "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 6},
+    "walk":   {"hp": 40, "speed": 2.4, "dmg": 34, "cd": 1.0, "gold": 12},
+    "fly":    {"hp": 28, "speed": 4.6, "dmg": 30, "cd": 1.0, "gold": 15},
+    "ranged": {"hp": 34, "speed": 2.0, "dmg": 22, "cd": 1.6, "gold": 15, "standoff": 6},
     # Boss：又大又慢又肉，一格挡住它根本不够看
     # 装甲怪：皮厚、慢，对低阶塔有减伤——逼玩家后期换高级塔
-    "armor":  {"hp": 95, "speed": 1.7, "dmg": 10, "cd": 1.2, "gold": 26},
-    "boss":   {"hp": 620, "speed": 0.85, "dmg": 22, "cd": 1.1, "gold": 260, "size": 2},
+    "armor":  {"hp": 95, "speed": 1.7, "dmg": 50, "cd": 1.2, "gold": 26},
+    "boss":   {"hp": 620, "speed": 0.85, "dmg": 110, "cd": 1.1, "gold": 260, "size": 2},
 }
 
 MONSTER_COLOR = {
@@ -92,10 +92,10 @@ ARMOR_RESIST = {
 WAVE_TOTAL = 20
 BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
 BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
-WAVE_BASE_COUNT = 6
-WAVE_COUNT_STEP = 4
-WAVE_HP_STEP = 0.46        # 每波线性加成
-WAVE_HP_QUAD = 0.140       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
+WAVE_BASE_COUNT = 8
+WAVE_COUNT_STEP = 5
+WAVE_HP_STEP = 0.38        # 每波线性加成
+WAVE_HP_QUAD = 0.105       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 8.0               # 波次间隔秒数（每两波之间的准备时间）
 WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）
@@ -111,7 +111,7 @@ BOSS_SUMMON_CD = 4.5         # Boss 活着时每隔多久召一批小怪
 BOSS_SUMMON_COUNT = 3         # 每批几只
 BOSS_SLAM_CD = 6.0           # 每隔多久砸地（接触核心时）
 BOSS_SLAM_MULT = 2.2         # 砸地那一下的伤害倍率
-SPAWN_INTERVAL = 0.9         # 同波内出怪间隔
+SPAWN_INTERVAL = 0.65        # 同波内出怪间隔（越小怪越密）
 WAVE_GOLD_BASE = 40
 WAVE_GOLD_STEP = 10
 
@@ -123,7 +123,7 @@ START_GOLD = 200             # 开局启动资金
 DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
 CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍率算（不打折）
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
-CORE_MAX_HP = 100            # 核心血量
+CORE_MAX_HP = 1000           # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
 COST = {"rifle": 55, "catapult": 70, "frost": 65, "flamer": 75, "tesla": 85, "sniper": 90, "heal": 50}
