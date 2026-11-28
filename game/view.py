@@ -207,7 +207,7 @@ def draw_ghost(surf, board, piece):
     规则说明书 4.2 明确要求这个功能是强制的 ——
     放错就永久损失金币，玩家必须能提前看见后果。
     """
-    res = board.simulate_landing(piece.cells, piece.x, piece.y)
+    res = board.simulate_landing(piece.cells, piece.x, piece.y, piece.kind)
     ghost = piece.copy_at(res["x"], res["y"])
     bad = set() if res["ok"] else set(ghost.pts())
 

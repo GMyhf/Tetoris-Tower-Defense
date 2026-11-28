@@ -113,14 +113,14 @@ def test_rules():
     check("滑不出建造区时仍然判定失败", (not res["ok"]) and res["reason"] == "越界",
           f"res={res}")
 
-    # 12. 合体：同形状同朝向完全叠合 → 下方整组格子升星
+    # 12. 合体：同类型 + 同形状 + 同朝向，完全叠合 → 下方整组格子升星
     b = Board()
     o = ((0, 0), (1, 0), (0, 1), (1, 1))
-    r1 = b.simulate_landing(o, 22, 0)
+    r1 = b.simulate_landing(o, 22, 0, "ranged")
     check("O 块正常落地（不应误判合体）", r1["ok"] and not r1.get("merge"), f"res={r1}")
     b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
-    r2 = b.simulate_landing(o, 22, 0)
-    check("同形状方块叠在上面会触发合体", bool(r2.get("merge")), f"res={r2}")
+    r2 = b.simulate_landing(o, 22, 0, "ranged")
+    check("同类型同形状叠在上面会触发合体", bool(r2.get("merge")), f"res={r2}")
     if r2.get("merge"):
         b.upgrade(r2["merge"])
         check("合体后被覆盖的格子全部升星",
@@ -128,10 +128,17 @@ def test_rules():
 
     # 13. 形状不同的方块叠上去不该合体
     b = Board()
-    r1 = b.simulate_landing(o, 22, 0)
+    r1 = b.simulate_landing(o, 22, 0, "ranged")
     b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
-    r3 = b.simulate_landing(((0, 0), (0, 1), (0, 2), (0, 3)), 22, 0)
+    r3 = b.simulate_landing(((0, 0), (0, 1), (0, 2), (0, 3)), 22, 0, "ranged")
     check("形状不同的方块不会合体", not r3.get("merge"), f"res={r3}")
+
+    # 13b. 形状相同但类型不同（治疗叠远程）也不该合体
+    b = Board()
+    r1 = b.simulate_landing(o, 22, 0, "ranged")
+    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
+    r4 = b.simulate_landing(o, 22, 0, "heal")
+    check("类型不同的方块不会合体", not r4.get("merge"), f"res={r4}")
 
     # 14. 细高比限制：单列垒到 7 层就塌（底座宽 1，上限 6 倍）
     b = Board()

@@ -92,7 +92,7 @@ class Game:
     def _settle(self):
         p = self.piece
         # 真·落位：可能因为重心失衡而滑落到相邻列，也可能正好合体
-        res = self.board.simulate_landing(p.cells, p.x, p.y)
+        res = self.board.simulate_landing(p.cells, p.x, p.y, p.kind)
         ok, reason = res["ok"], res["reason"]
         slid = res["slid"]
         merge = res.get("merge")

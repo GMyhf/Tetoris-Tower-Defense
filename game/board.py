@@ -175,7 +175,7 @@ class Board:
     def evaluate(self, cells, ax, ay):
         return self.check_final(cells, ax, ay)
 
-    def simulate_landing(self, cells, ax, ay=0):
+    def simulate_landing(self, cells, ax, ay=0, kind=None):
         """真·落位：下落 → 站不稳就往倾倒方向滑一格 → 再下落，直到站稳。
 
         这一条是必须的。否则会出现"方块右臂正好架在核心/柱子的一角上，
@@ -187,7 +187,7 @@ class Board:
 
             # 合体优先：方块正好完全覆盖在已有方块上时，它不会占位置，
             # 而是让下方那组格子升星。所以不需要做稳定性判定。
-            merged = self.merge_target(cells, x, y) if y <= C.GROUND_ROW else None
+            merged = self.merge_target(cells, x, y, kind) if y <= C.GROUND_ROW else None
             if merged:
                 return {"x": x, "y": y, "ok": True, "reason": "",
                         "slid": x != ax, "merge": merged}
@@ -238,22 +238,27 @@ class Board:
         for (x, y) in piece.pts_at(ax, ay):
             self.blocks[(x, y)] = {"kind": piece.kind, "star": 1}
 
-    def merge_target(self, cells, ax, ay):
-        """合体判定：方块如果正好"完全叠合"在同样形状的方块上，就能合体升级。
+    def merge_target(self, cells, ax, ay, kind=None):
+        """合体判定：必须**同类型 + 同形状 + 同朝向**才能合体。
 
-        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有已有方块
+        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有**同类型**的已有方块
         —— 说明下面那组格子的轮廓与方块本身形状、朝向完全一致。
         合体时方块消失，被覆盖的每一格全部升星。
         """
         h = max(dy for _, dy in cells) + 1
+        if kind is None:
+            return None
         below = []
         for dx, dy in cells:
             t = (ax + dx, ay + dy + h)
-            if t not in self.blocks:
+            info = self.blocks.get(t)
+            if info is None:
+                return None
+            if info["kind"] != kind:
+                return None
+            if info["star"] >= C.STAR_MAX:
                 return None
             below.append(t)
-        if any(self.blocks[b]["star"] >= C.STAR_MAX for b in below):
-            return None
         return below
 
     def upgrade(self, cells):
