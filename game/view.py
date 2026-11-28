@@ -1,4 +1,4 @@
-﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -689,9 +689,6 @@ def draw_choices(surf, choices, gold, sandbox):
              C.KIND_COLOR[p.kind] if afford else C.TEXT_DIM, bold=True)
         text(surf, f"{cost} 金", (rect.x + 108, rect.y + 42), 17,
              (250, 210, 110) if afford else (200, 90, 90))
-        if not afford:
-            text(surf, "买不起", (rect.right - 12, rect.y + 12), 14, (220, 100, 100),
-                 align="right")
 
 
 def draw_structure_guides(surf, board):
