@@ -818,26 +818,7 @@ def draw_ghost(surf, board, piece):
         pygame.draw.rect(surf, (255, 205, 90), badge, width=1, border_radius=4)
         surf.blit(img, (bx, by))
 
-    # 受力分析预警：放下去会让这一整块塌掉
-    collapse = res.get("collapse") or set()
-    if collapse:
-        for (x, y) in collapse:
-            rect = cell_rect(x, y, pad=2)
-            lay = pygame.Surface(rect.size, pygame.SRCALPHA)
-            lay.fill((255, 60, 60, 55))
-            surf.blit(lay, rect.topleft)
-            pygame.draw.rect(surf, (255, 90, 90), rect, 2, border_radius=3)
-        left = min(x for x, _ in collapse)
-        top = min(y for _, y in collapse)
-        img = get_font(16, True).render("会塌！", True, (255, 150, 150))
-        bx, by = left * C.CELL, top * C.CELL - 26
-        badge = pygame.Rect(bx - 4, by - 3, img.get_width() + 8, img.get_height() + 6)
-        layer = pygame.Surface(badge.size, pygame.SRCALPHA)
-        layer.fill((70, 14, 14, 225))
-        surf.blit(layer, badge.topleft)
-        pygame.draw.rect(surf, (230, 80, 80), badge, width=1, border_radius=4)
-        surf.blit(img, (bx, by))
-
+    # 坍塌/倾覆机制已移除，这里不再画"会塌！"预警
     return res
 
 

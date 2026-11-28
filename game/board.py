@@ -180,8 +180,7 @@ class Board:
             return False, "跌落"          # 从平台边缘掉下去，摔到地面
         if any((x, y) in self.blocks for x, y in pts):
             return False, "重叠"          # 正常不会发生，防御性判断
-        if not self.is_stable(pts):
-            return False, "倾倒"          # 单块重心落在支撑区间之外
+        # 注意：不再判定"重心/倾倒"，方块落在哪儿就待在哪儿（允许向外悬空搭建）
         return True, ""
 
     def evaluate(self, cells, ax, ay):
@@ -191,7 +190,7 @@ class Board:
         """落位：从当前位置受重力下落，落到哪儿算哪儿。
 
         **不做滑落补偿** —— 方块不会自己横着挪位置。
-        站不住就直接判定失败（倾倒），预览会提前把站不住的格子标红。
+        只检查越界/跌落/重叠，不再判定重心是否站稳。
         """
         y = self.landing_y(cells, ax, ay)
 
@@ -205,9 +204,8 @@ class Board:
         if not ok:
             return {"x": ax, "y": y, "ok": False, "reason": reason, "slid": False}
 
-        pts = [(ax + dx, y + dy) for dx, dy in cells]
-        return {"x": ax, "y": y, "ok": True, "reason": "",
-                "slid": False, "collapse": self.collapse_plan(pts)}
+        # 坍塌机制已移除：落上去就永久留在那儿
+        return {"x": ax, "y": y, "ok": True, "reason": "", "slid": False}
 
     def bad_cells(self, cells, ax, ay):
         """预览用：返回"落位后会失败"的格子列表（用于画红叉）。"""

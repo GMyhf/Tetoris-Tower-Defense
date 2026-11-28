@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -230,10 +230,7 @@ class Game:
         elif ok:
             self.board.place(p, p.x, p.y)
             self.placed += 1
-            plan = res.get("collapse") or set()
-            if plan:
-                self._start_collapse(plan)
-            elif not self.sandbox:
+            if not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
         else:
             self.shattered += 1
@@ -397,7 +394,6 @@ class Game:
         view.draw_platform(w, self.board)
         view.draw_base_hp(w, self.hp, C.CORE_MAX_HP)
         view.draw_blocks(w, self.board)
-        view.draw_structure_guides(w, self.board)
         view.draw_core(w, self.board, self.hp / C.CORE_MAX_HP)
 
         if self.piece is not None:

@@ -1,4 +1,4 @@
-﻿"""无窗口自检：验证规则逻辑 + 生成截图。
+"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -49,11 +49,11 @@ def test_rules():
     check("单柱承接竖直 I 判定为稳定",
           b.evaluate([(0, 0), (0, 1), (0, 2), (0, 3)], 16, C.PLATFORM_ROW - 6)[0])
 
-    # 2. 横 I 只有最左一格有支撑 → 重心偏出，判定倾倒
+    # 2. 横 I 只有最左一格有支撑 → 坍塌/倾覆已移除，现在允许放置
     b = Board()
     b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
-    check("单点支撑的横 I 判定为倾倒", (not ok) and reason == "倾倒", f"reason={reason}")
+    check("单点支撑的横 I 现在允许放置（坍塌已移除）", ok, f"reason={reason}")
 
     # 3. 同样的横 I 架在两端柱子上 → 跨空架桥，稳定
     b = Board()
@@ -108,8 +108,9 @@ def test_rules():
     b = Board()
     solid_column(b, 20, C.PLATFORM_ROW - 2, C.PLATFORM_ROW - 1)
     res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 17, 0)
-    check("站不稳的方块不会自动滑落，直接判定倾倒",
-          (not res["ok"]) and res["reason"] == "倾倒" and res["x"] == 17, f"res={res}")
+    # 坍塌/倾覆已移除：只做重力下落，不做滑落补偿，也不会判失败
+    check("站不稳也会落到有支撑的位置，不再判倾倒",
+          res["x"] == 17 and res["ok"], f"res={res}")
 
     # 11. 横向越界仍然失败
     b = Board()
@@ -228,7 +229,7 @@ def test_render():
 
     res = game.board.simulate_landing(game.piece.cells, game.piece.x, game.piece.y,
                                       game.piece.kind)
-    check("站不稳的落位会被判定失败（红叉预览）", not res["ok"], f"res={res}")
+    check("落位不再因重心不稳而失败", res["ok"], f"res={res}")
 
     pygame.quit()
 
