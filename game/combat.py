@@ -350,7 +350,12 @@ class Combat:
         return [self.rng.choice(pool) for _ in range(n)]
 
     def _hp_mult(self, wave):
-        return 1.0 + C.WAVE_HP_STEP * (wave - 1)
+        """血量倍率：线性 + 二次项，越往后涨得越快。
+
+        第 1 波 1.0 倍，第 10 波约 3.6 倍，第 20 波约 8.8 倍。
+        """
+        n = max(0, wave - 1)
+        return 1.0 + C.WAVE_HP_STEP * n + C.WAVE_HP_QUAD * n * n
 
     def _spawn(self, kind):
         side = self.rng.choice([-1, 1])
