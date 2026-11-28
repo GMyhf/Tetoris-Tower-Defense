@@ -28,24 +28,25 @@ class Board:
         return C.BUILD_X0 <= x <= C.BUILD_X1
 
     def is_floor(self, x, y):
-        """该格是否是地面（含建造区外的普通地面，不含镂空）。"""
-        return y == C.GROUND_ROW and x not in self.holes
+        """该格是否是支撑面：悬空平台（建造区那一行）。"""
+        return y == C.PLATFORM_ROW and self.in_build(x) and x not in self.holes
 
     def is_solid(self, x, y):
-        """碰撞用：越界、地面、核心、已有方块都算实体。"""
+        """碰撞用：越界、平台、已有方块都算实体。
+
+        核心挂在平台**下面**，不参与方块碰撞 —— 方块根本下不到那一层（掉下去就碎了）。
+        """
         if x < 0 or x >= C.COLS or y >= C.ROWS:
             return True
         if self.is_floor(x, y):
             return True
-        if (x, y) in self.core:
-            return True
         return (x, y) in self.blocks
 
     def is_support(self, x, y):
-        """支撑判定用：只认真实存在的实体，越界不算支撑。"""
+        """支撑判定用：只认真实存在的支撑面，越界不算支撑。"""
         if not (0 <= x < C.COLS and 0 <= y < C.ROWS):
             return False
-        return self.is_floor(x, y) or (x, y) in self.core or (x, y) in self.blocks
+        return self.is_floor(x, y) or (x, y) in self.blocks
 
     # ------------------------------------------------------------------
     # 下落与落位
@@ -99,9 +100,9 @@ class Board:
         return seen
 
     def _contacts(self, cells):
-        """该组方块与地基/核心直接接触的格子（决定它站在多宽的底座上）。"""
+        """该组方块与平台直接接触的格子（决定它站在多宽的底座上）。"""
         return [(x, y) for (x, y) in cells
-                if self.is_floor(x, y + 1) or (x, y + 1) in self.core]
+                if self.is_floor(x, y + 1)]
 
     # ------------------------------------------------------------------
     # 结构受力分析：逐层判断会不会塌
@@ -173,11 +174,11 @@ class Board:
         """
         pts = [(ax + dx, ay + dy) for dx, dy in cells]
 
-        if any(y > C.GROUND_ROW for _, y in pts):
-            return False, "跌落"          # 穿过镂空掉到地面以下
         if any(not self.in_build(x) for x, _ in pts):
-            return False, "越界"          # 落出建造区横向范围
-        if any((x, y) in self.blocks or (x, y) in self.core for x, y in pts):
+            return False, "越界"          # 横向超出建造区
+        if any(y >= C.PLATFORM_ROW for _, y in pts):
+            return False, "跌落"          # 从平台边缘掉下去，摔到地面
+        if any((x, y) in self.blocks for x, y in pts):
             return False, "重叠"          # 正常不会发生，防御性判断
         if not self.is_stable(pts):
             return False, "倾倒"          # 单块重心落在支撑区间之外

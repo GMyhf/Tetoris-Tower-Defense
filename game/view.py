@@ -78,16 +78,16 @@ def _block_face(surf, rect, color, radius=4):
 def draw_background(surf, board):
     surf.fill(C.BG)
 
-    # 建造区底色
+    # 建造区底色：从屏幕顶一直到悬空平台为止
     build = pygame.Rect(C.BUILD_X0 * C.CELL, 0,
-                        (C.BUILD_X1 - C.BUILD_X0 + 1) * C.CELL, C.GROUND_ROW * C.CELL)
+                        (C.BUILD_X1 - C.BUILD_X0 + 1) * C.CELL, C.PLATFORM_ROW * C.CELL)
     pygame.draw.rect(surf, C.BUILD_TINT, build)
 
     # 网格线
     for x in range(C.BUILD_X0, C.BUILD_X1 + 2):
         px = x * C.CELL
-        pygame.draw.line(surf, C.GRID_LINE, (px, 0), (px, C.GROUND_ROW * C.CELL))
-    for y in range(0, C.GROUND_ROW + 1):
+        pygame.draw.line(surf, C.GRID_LINE, (px, 0), (px, C.PLATFORM_ROW * C.CELL))
+    for y in range(0, C.PLATFORM_ROW + 1):
         py = y * C.CELL
         pygame.draw.line(surf, C.GRID_LINE, (C.BUILD_X0 * C.CELL, py),
                          ((C.BUILD_X1 + 1) * C.CELL, py))
@@ -95,7 +95,34 @@ def draw_background(surf, board):
     # 建造区左右边界的强调线
     for x in (C.BUILD_X0, C.BUILD_X1 + 1):
         px = x * C.CELL
-        pygame.draw.line(surf, (60, 78, 110), (px, 0), (px, C.GROUND_ROW * C.CELL), 2)
+        pygame.draw.line(surf, (60, 78, 110), (px, 0), (px, C.PLATFORM_ROW * C.CELL), 2)
+
+
+def draw_platform(surf, board):
+    """悬空部署平台：方块垒在它上面，怪物从它下面走过去。"""
+    x0 = C.BUILD_X0 * C.CELL
+    x1 = (C.BUILD_X1 + 1) * C.CELL
+    y = C.PLATFORM_ROW * C.CELL
+
+    # 平台下方的投影，制造"悬空"的观感
+    shadow = pygame.Surface((x1 - x0, 10), pygame.SRCALPHA)
+    shadow.fill((0, 0, 0, 90))
+    surf.blit(shadow, (x0, y + C.CELL))
+
+    for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
+        cell = pygame.Rect(x * C.CELL, y, C.CELL, C.CELL)
+        if x in board.holes:
+            pygame.draw.rect(surf, C.HOLE, cell)
+            continue
+        pygame.draw.rect(surf, C.PLATFORM, cell)
+        pygame.draw.line(surf, C.PLATFORM_TOP, (cell.left, cell.top + 2),
+                         (cell.right, cell.top + 2), 3)
+        pygame.draw.line(surf, C.PLATFORM_EDGE, (cell.left, cell.bottom - 3),
+                         (cell.right, cell.bottom - 3), 3)
+
+    # 两端加个金属包边
+    for px in (x0, x1):
+        pygame.draw.line(surf, (100, 112, 134), (px, y), (px, y + C.CELL), 3)
 
 
 def draw_ground(surf, board):
@@ -104,14 +131,8 @@ def draw_ground(surf, board):
         if x in board.holes:
             pygame.draw.rect(surf, C.HOLE, cell)
             continue
-        # 建造区下方是"地基"，两侧是普通地面，颜色区分开
-        if board.in_build(x):
-            pygame.draw.rect(surf, C.FOUNDATION, cell)
-            edge = C.FOUNDATION_EDGE
-        else:
-            pygame.draw.rect(surf, C.GROUND, cell)
-            edge = C.GROUND_EDGE
-        pygame.draw.line(surf, edge, (cell.left + 2, cell.top + 2),
+        pygame.draw.rect(surf, C.GROUND, cell)
+        pygame.draw.line(surf, C.GROUND_EDGE, (cell.left + 2, cell.top + 2),
                          (cell.right - 3, cell.top + 2), 2)
 
     # 地面以下的泥土
@@ -178,7 +199,7 @@ _UNIT_PALETTE = {
     "g": (206, 212, 224),   # 枪械
 }
 
-_SPRITE_SCALE_MAX = 5
+_SPRITE_SCALE = 3          # 所有方块里的小人统一这个大小
 _sprite_cache = {}
 
 
@@ -267,37 +288,32 @@ def _draw_mass(surf, cells, color, alpha=None, outline=None, outline_w=2, radius
             pygame.draw.line(surf, outline, (r.right, r.top), (r.right, r.bottom), outline_w)
 
 
-def _fit_scale(cells, cx, cy):
-    """在"整张小人塞进这个块的格子里"的前提下，取能用的最大缩放。
+def _fits(cells, cx, cy, scale):
+    """小人以 (cx, cy) 为中心、按 scale 放大时，是否完全落在这块方块的格子里。
 
     这一条专门防遮挡：小人一旦超出方块自身的格子，就会被相邻方块盖住。
     """
     cellset = set(cells)
-    for scale in (_SPRITE_SCALE_MAX, 4, 3, 2):
-        size = 8 * scale
-        x0 = int((cx - size / 2) // C.CELL)
-        x1 = int((cx + size / 2 - 1) // C.CELL)
-        y0 = int((cy - size / 2) // C.CELL)
-        y1 = int((cy + size / 2 - 1) // C.CELL)
-        if all((x, y) in cellset for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)):
-            return scale
-    return 0
+    size = 8 * scale
+    x0 = int((cx - size / 2) // C.CELL)
+    x1 = int((cx + size / 2 - 1) // C.CELL)
+    y0 = int((cy - size / 2) // C.CELL)
+    y1 = int((cy + size / 2 - 1) // C.CELL)
+    return all((x, y) in cellset for x in range(x0, x1 + 1) for y in range(y0, y1 + 1))
 
 
 def _piece_unit(surf, cells, kind, star, mid_x, rot=0):
-    """一整个方块里只放一个小人，站在块的内部。"""
-    box = _mass_rect(cells)
+    """一整个方块里只放一个小人，大小统一，永远站在块的内部。"""
+    scale = _SPRITE_SCALE
     center_x = (sum(x for x, _ in cells) / len(cells) + 0.5) * C.CELL
     center_y = (sum(y for _, y in cells) / len(cells) + 0.5) * C.CELL
 
-    scale = _fit_scale(cells, center_x, center_y)
-    if scale == 0:
-        # 重心那一格塞不下，就退到离重心最近的格子里
+    if not _fits(cells, center_x, center_y, scale):
+        # 重心那一格塞不下，就挪到离重心最近的格子中心（那里一定塞得下）
         bx, by = min(cells, key=lambda c: (c[0] + 0.5 - center_x / C.CELL) ** 2
                                             + (c[1] + 0.5 - center_y / C.CELL) ** 2)
         center_x = (bx + 0.5) * C.CELL
         center_y = (by + 0.5) * C.CELL
-        scale = _fit_scale(cells, center_x, center_y) or 2
 
     flip = (center_x / C.CELL) < mid_x
     img = _unit_sprite(kind, flip, scale, rot)
@@ -429,18 +445,21 @@ def draw_structure_guides(surf, board):
 
 
 def draw_core(surf, board, hp_ratio=1.0):
-    for (x, y) in sorted(board.core):
-        rect = cell_rect(x, y)
-        pygame.draw.rect(surf, C.CORE_DARK, rect, border_radius=5)
-        inner = rect.inflate(-8, -8)
-        pygame.draw.rect(surf, C.CORE_COLOR, inner, border_radius=3)
+    """基地核心：挂在平台下方，坐在大地上。"""
+    cells = sorted(board.core)
+    box = _mass_rect(cells)
 
-    # 核心中间的菱形标记
-    cx = (C.CORE_X + C.CORE_W / 2) * C.CELL
-    cy = (C.CORE_Y + C.CORE_H / 2) * C.CELL
-    r = 13
+    # 整体底板
+    pygame.draw.rect(surf, C.CORE_DARK, box, border_radius=6)
+    inner = box.inflate(-10, -10)
+    pygame.draw.rect(surf, C.CORE_COLOR, inner, border_radius=4)
+    pygame.draw.rect(surf, (255, 246, 210), box, width=2, border_radius=6)
+
+    # 中央的菱形核心
+    cx, cy = box.center
+    r = min(box.width, box.height) // 3
     points = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
-    pygame.draw.polygon(surf, (255, 245, 200), points)
+    pygame.draw.polygon(surf, (255, 252, 232), points)
     if hp_ratio < 0.35:
         pygame.draw.polygon(surf, (255, 90, 90), points, 3)
 

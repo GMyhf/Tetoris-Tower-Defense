@@ -43,10 +43,11 @@ def solid_column(board, x, top_y, bottom_y):
 def test_rules():
     print("\n=== 规则自检 ===")
 
-    # 1. 竖直 I 落在单根柱子上 → 稳定
+    # 1. 竖直 I 落在平台上的单根柱子上 → 稳定
     b = Board()
-    solid_column(b, 16, 18, 19)
-    check("单柱承接竖直 I 判定为稳定", b.evaluate([(0, 0), (0, 1), (0, 2), (0, 3)], 16, 14)[0])
+    solid_column(b, 16, C.PLATFORM_ROW - 2, C.PLATFORM_ROW - 1)
+    check("单柱承接竖直 I 判定为稳定",
+          b.evaluate([(0, 0), (0, 1), (0, 2), (0, 3)], 16, C.PLATFORM_ROW - 6)[0])
 
     # 2. 横 I 只有最左一格有支撑 → 重心偏出，判定倾倒
     b = Board()
@@ -54,31 +55,31 @@ def test_rules():
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
     check("单点支撑的横 I 判定为倾倒", (not ok) and reason == "倾倒", f"reason={reason}")
 
-    # 3. 同样的横 I 架在两端柱子上 → 跨洞架桥，稳定
+    # 3. 同样的横 I 架在两端柱子上 → 跨空架桥，稳定
     b = Board()
     b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
     b.blocks[(19, 14)] = {"kind": "rifle", "center": (19.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
     check("跨空架桥判定为稳定", ok, f"reason={reason}")
 
-    # 4. 落进镂空 → 跌落
+    # 4. 从平台的镂空处掉下去 → 跌落
     b = Board()
     b.holes.add(16)
     y = b.landing_y([(0, 0)], 16, 0)
     ok, reason = b.evaluate([(0, 0)], 16, y)
-    check("掉进镂空判定为跌落", (not ok) and reason == "跌落", f"y={y} reason={reason}")
+    check("掉进平台镂空判定为跌落", (not ok) and reason == "跌落", f"y={y} reason={reason}")
 
-    # 5. 落出建造区 → 越界
+    # 5. 落到建造区外 → 越界
     b = Board()
     y = b.landing_y([(0, 0), (1, 0), (2, 0), (3, 0)], 27, 0)
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 27, y)
     check("落出建造区判定为越界", (not ok) and reason == "越界", f"reason={reason}")
 
-    # 6. 平地放置 → 通过
+    # 6. 平台上平放 → 通过
     b = Board()
     y = b.landing_y([(0, 0), (1, 0), (0, 1), (1, 1)], 15, 0)
     ok, reason = b.evaluate([(0, 0), (1, 0), (0, 1), (1, 1)], 15, y)
-    check("O 块落在平地判定为稳定", ok, f"reason={reason}")
+    check("O 块落在平台上判定为稳定", ok, f"reason={reason}")
 
     # 7. 重心的镜像情形：只有右侧有支撑，重心偏左出界 → 倾倒
     b = Board()
@@ -88,31 +89,32 @@ def test_rules():
 
     # 8. 逐层受力：每一块单独看都稳，但整体歪到一边 → 托不住，塌
     b = Board()
-    for c in ((20, 19), (20, 18), (21, 18)):
+    base = C.PLATFORM_ROW - 1
+    for c in ((20, base), (20, base - 1), (21, base - 1)):
         b.blocks[c] = {"kind": "rifle", "star": 1}
-    arm = [(21, 17), (22, 17), (23, 17), (24, 17), (25, 17)]
+    arm = [(21, base - 2), (22, base - 2), (23, base - 2), (24, base - 2)]
     plan = b.collapse_plan(arm)
     check("单块都稳但整体歪到一边 → 判定坍塌", bool(plan), f"plan={len(plan)}格")
 
     # 9. 同样的悬臂，下面一层也铺满 → 有支撑，不塌
     b = Board()
-    for x in range(20, 26):
-        b.blocks[(x, 19)] = {"kind": "rifle", "star": 1}
-        b.blocks[(x, 18)] = {"kind": "rifle", "star": 1}
+    for x in range(19, 25):
+        b.blocks[(x, base)] = {"kind": "rifle", "star": 1}
+        b.blocks[(x, base - 1)] = {"kind": "rifle", "star": 1}
     plan = b.collapse_plan(arm)
     check("下面有整层支撑时同样的悬臂不会塌", not plan, f"plan={plan}")
 
-    # 10. 不做滑落补偿：右臂架在核心左上角的 L 形，直接判定倾倒，不自己挪位
+    # 10. 不做滑落补偿：横 I 只有一格压在柱子上 → 直接判定倾倒，不自己挪位
     b = Board()
-    cells = ((0, 0), (0, 1), (0, 2), (1, 1))
-    res = b.simulate_landing(cells, 18, 0)
-    check("站不稳的方块不再自动滑落，直接判定倾倒",
-          (not res["ok"]) and res["reason"] == "倾倒" and res["x"] == 18, f"res={res}")
+    solid_column(b, 20, C.PLATFORM_ROW - 2, C.PLATFORM_ROW - 1)
+    res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 17, 0)
+    check("站不稳的方块不会自动滑落，直接判定倾倒",
+          (not res["ok"]) and res["reason"] == "倾倒" and res["x"] == 17, f"res={res}")
 
-    # 11. 但滑不出去就该失败：贴着建造区右边界放一个横 I
+    # 11. 横向越界仍然失败
     b = Board()
     res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 26, 0)
-    check("滑不出建造区时仍然判定失败", (not res["ok"]) and res["reason"] == "越界",
+    check("横向越界时判定失败", (not res["ok"]) and res["reason"] == "越界",
           f"res={res}")
 
     # 12. 合体：同类型 + 同形状 + 同朝向，完全叠合 → 下方整组格子升星
@@ -145,15 +147,15 @@ def test_rules():
     # 13c. 几块拼出来的"形似轮廓"不算合体（两根 I 拼出 2x2 凹口）
     b = Board()
     for x in (20, 21, 22, 23):
-        b.blocks[(x, 17)] = {"kind": "rifle", "star": 1, "pid": 0}
-        b.blocks[(x, 18)] = {"kind": "rifle", "star": 1, "pid": 1}
+        b.blocks[(x, 14)] = {"kind": "rifle", "star": 1, "pid": 0}
+        b.blocks[(x, 15)] = {"kind": "rifle", "star": 1, "pid": 1}
     r5 = b.simulate_landing(o, 20, 0, "rifle")
     check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
 
     # 15. 落位不会自己横移：任何情况下 x 都必须等于玩家选的列
     b = Board()
     for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
-        for y in range(19, 19 - ((x - C.BUILD_X0) % 3 + 1), -1):
+        for y in range(C.PLATFORM_ROW - 1, C.PLATFORM_ROW - 1 - ((x - C.BUILD_X0) % 3 + 1), -1):
             b.blocks[(x, y)] = {"kind": "rifle", "star": 1, "pid": x}
     moved = []
     for name, variants in pieces.VARIANTS.items():
@@ -177,9 +179,9 @@ def test_rules():
           tuple(sorted(back)) == tuple(sorted(cells)), "不一致")
 
     b = Board()
-    solid_column(b, 16, 13, 19)
-    check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, 12)])),
-          f"plan={b.collapse_plan([(16, 12)])}")
+    solid_column(b, 16, C.PLATFORM_ROW - 7, C.PLATFORM_ROW - 1)
+    check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, C.PLATFORM_ROW - 8)])),
+          f"plan={b.collapse_plan([(16, C.PLATFORM_ROW - 8)])}")
 
 
 def test_render():
@@ -201,9 +203,10 @@ def test_render():
     print(f"  已保存 {p1}")
     print(f"  已放置 {game.placed} 块，碎裂 {game.shattered} 块，金币 {game.gold}")
 
-    # 第二张：站不住的落位预览（红叉标出悬空的格子）
+    # 第二张：站不住的落位预览（红叉标出没有支撑的格子）
     game.board = Board()
-    game.piece = pieces.Piece("L", ((0, 0), (0, 1), (0, 2), (1, 1)), "shotgun", 18, 8)
+    solid_column(game.board, 20, C.PLATFORM_ROW - 2, C.PLATFORM_ROW - 1)
+    game.piece = pieces.Piece("I", ((0, 0), (1, 0), (2, 0), (3, 0)), "shotgun", 17, 10)
     game.draw()
     p2 = os.path.join(OUT_DIR, "shot_2_preview.png")
     pygame.image.save(game.screen, p2)

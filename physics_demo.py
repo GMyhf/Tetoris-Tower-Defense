@@ -1,4 +1,4 @@
-"""物理沙盒：用真正的刚体模拟复刻《物理方块塔防》的堆叠手感。
+﻿"""物理沙盒：用真正的刚体模拟复刻《物理方块塔防》的堆叠手感。
 
 和 main.py 的区别：
   main.py  —— 格子离散判定（重心/倾覆/滑落），行为可预测但"假"
@@ -211,8 +211,8 @@ class Demo:
             pygame.draw.line(surf, C.GRID_LINE, (PLAT_X0, py), (PLAT_X1, py))
 
         # 底座（小车）
-        pygame.draw.rect(surf, C.FOUNDATION, (PLAT_X0, PLAT_Y, PLAT_X1 - PLAT_X0, CELL))
-        pygame.draw.line(surf, C.FOUNDATION_EDGE, (PLAT_X0, PLAT_Y),
+        pygame.draw.rect(surf, C.PLATFORM, (PLAT_X0, PLAT_Y, PLAT_X1 - PLAT_X0, CELL))
+        pygame.draw.line(surf, C.PLATFORM_TOP, (PLAT_X0, PLAT_Y),
                          (PLAT_X1, PLAT_Y), 3)
         pygame.draw.rect(surf, C.GROUND_DARK, (0, PLAT_Y + CELL, C.WIDTH,
                                                C.HEIGHT - PLAT_Y - CELL))

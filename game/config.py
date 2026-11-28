@@ -10,16 +10,17 @@ CELL = 32                    # 单元格像素
 WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
 
 GROUND_ROW = 20                              # 地面所在行（实体，不可破坏）
+PLATFORM_ROW = 17                            # 悬空部署平台所在行（方块垒在它上面）
 BUILD_X0, BUILD_X1 = 15, 24                  # 建造区横向范围（含端点，共 10 列）
-CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心 2x2
+CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心：贴着平台下沿，坐在地面上
 
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
 # 四种塔，全部是"远程类"（近战范围塔太鸡肋，已移除）
 TOWER = {
-    "rifle":   {"range": 6.5,  "cooldown": 0.70, "damage": 5},            # 步枪：稳定单体
-    "sniper":  {"range": 12.0, "cooldown": 2.40, "damage": 26},           # 狙击：超远、高伤、慢
-    "shotgun": {"range": 4.0,  "cooldown": 1.30, "damage": 5, "targets": 3},  # 霰弹：近距多目标
+    "rifle":   {"range": 8.0,  "cooldown": 0.70, "damage": 5},            # 步枪：稳定单体
+    "sniper":  {"range": 13.0, "cooldown": 2.40, "damage": 26},           # 狙击：超远、高伤、慢
+    "shotgun": {"range": 6.0,  "cooldown": 1.30, "damage": 5, "targets": 3},  # 霰弹：近距多目标
     "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},           # 治疗：回核心血
 }
 
@@ -86,8 +87,9 @@ BUILD_TINT = (26, 31, 43)
 GROUND = (78, 61, 48)
 GROUND_DARK = (54, 42, 33)
 GROUND_EDGE = (120, 95, 74)
-FOUNDATION = (96, 84, 70)      # 建造区下方的地基，与两侧普通地面区分
-FOUNDATION_EDGE = (146, 128, 106)
+PLATFORM = (78, 88, 108)        # 悬空平台主体
+PLATFORM_TOP = (138, 152, 176)  # 平台上表面
+PLATFORM_EDGE = (52, 60, 76)    # 平台下沿阴影
 HOLE = (10, 11, 16)
 
 KIND_COLOR = {
