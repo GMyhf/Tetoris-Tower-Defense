@@ -176,29 +176,50 @@ _SPRITE_SCALE_MAX = 5
 _sprite_cache = {}
 
 
-def _unit_sprite(kind, flip=False, scale=3):
-    """把字符画烘成一张放大的像素图（带缓存）。"""
-    key = (kind, flip, scale)
+def _bake_layers(kind, scale):
+    """把字符画烘成两层：身体（永远站直）和武器（跟着方块转）。"""
+    key = ("bake", kind, scale)
     if key in _sprite_cache:
         return _sprite_cache[key]
 
     rows = _SPRITES[kind]
     h, w = len(rows), len(rows[0])
-    small = pygame.Surface((w, h), pygame.SRCALPHA)
+    body = pygame.Surface((w, h), pygame.SRCALPHA)
+    gun = pygame.Surface((w, h), pygame.SRCALPHA)
     helmet = C.KIND_COLOR[kind]
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if ch == ".":
                 continue
-            col = helmet if ch == "h" else _UNIT_PALETTE.get(ch)
-            if col:
-                small.set_at((x, y), col)
+            if ch == "g":
+                gun.set_at((x, y), _UNIT_PALETTE["g"])
+                continue
+            body.set_at((x, y), helmet if ch == "h" else _UNIT_PALETTE.get(ch, helmet))
 
-    big = pygame.transform.scale(small, (w * scale, h * scale))
+    size = (w * scale, h * scale)
+    out = (pygame.transform.scale(body, size), pygame.transform.scale(gun, size))
+    _sprite_cache[key] = out
+    return out
+
+
+def _unit_sprite(kind, flip=False, scale=3, rot=0):
+    """合成小人：身体始终竖着，武器按方块旋转角度指向不同方向。"""
+    key = (kind, flip, scale, rot)
+    if key in _sprite_cache:
+        return _sprite_cache[key]
+
+    body, gun = _bake_layers(kind, scale)
     if flip:
-        big = pygame.transform.flip(big, True, False)
-    _sprite_cache[key] = big
-    return big
+        body = pygame.transform.flip(body, True, False)
+        gun = pygame.transform.flip(gun, True, False)
+    if rot:
+        gun = pygame.transform.rotate(gun, -90 * rot)
+
+    out = pygame.Surface(body.get_size(), pygame.SRCALPHA)
+    out.blit(gun, (0, 0))
+    out.blit(body, (0, 0))
+    _sprite_cache[key] = out
+    return out
 
 
 def _mass_rect(cells):
@@ -240,18 +261,40 @@ def _draw_mass(surf, cells, color, alpha=None, outline=None, outline_w=2, radius
             pygame.draw.line(surf, outline, (r.right, r.top), (r.right, r.bottom), outline_w)
 
 
-def _piece_unit(surf, cells, kind, star, mid_x):
-    """一整个方块里只放一个小人，站在块的几何中心。"""
+def _fit_scale(cells, cx, cy):
+    """在"整张小人塞进这个块的格子里"的前提下，取能用的最大缩放。
+
+    这一条专门防遮挡：小人一旦超出方块自身的格子，就会被相邻方块盖住。
+    """
+    cellset = set(cells)
+    for scale in (_SPRITE_SCALE_MAX, 4, 3, 2):
+        size = 8 * scale
+        x0 = int((cx - size / 2) // C.CELL)
+        x1 = int((cx + size / 2 - 1) // C.CELL)
+        y0 = int((cy - size / 2) // C.CELL)
+        y1 = int((cy + size / 2 - 1) // C.CELL)
+        if all((x, y) in cellset for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)):
+            return scale
+    return 0
+
+
+def _piece_unit(surf, cells, kind, star, mid_x, rot=0):
+    """一整个方块里只放一个小人，站在块的内部。"""
     box = _mass_rect(cells)
-    span = min(box.width, box.height)
-    scale = max(2, min(_SPRITE_SCALE_MAX, (span - 6) // 8))
-    cx = [x for x, _ in cells]
-    cy = [y for _, y in cells]
-    center_x = (sum(cx) / len(cx) + 0.5) * C.CELL
-    center_y = (sum(cy) / len(cy) + 0.5) * C.CELL
+    center_x = (sum(x for x, _ in cells) / len(cells) + 0.5) * C.CELL
+    center_y = (sum(y for _, y in cells) / len(cells) + 0.5) * C.CELL
+
+    scale = _fit_scale(cells, center_x, center_y)
+    if scale == 0:
+        # 重心那一格塞不下，就退到离重心最近的格子里
+        bx, by = min(cells, key=lambda c: (c[0] + 0.5 - center_x / C.CELL) ** 2
+                                            + (c[1] + 0.5 - center_y / C.CELL) ** 2)
+        center_x = (bx + 0.5) * C.CELL
+        center_y = (by + 0.5) * C.CELL
+        scale = _fit_scale(cells, center_x, center_y) or 2
 
     flip = (center_x / C.CELL) < mid_x
-    img = _unit_sprite(kind, flip, scale)
+    img = _unit_sprite(kind, flip, scale, rot)
     surf.blit(img, (center_x - img.get_width() / 2, center_y - img.get_height() / 2))
 
     if star > 1:
@@ -282,7 +325,8 @@ def draw_blocks(surf, board):
         info = items[0][2]
         color = C.KIND_COLOR[info["kind"]]
         _draw_mass(surf, cells, color, outline=(255, 255, 255), outline_w=2)
-        _piece_unit(surf, cells, info["kind"], info.get("star", 1), mid)
+        _piece_unit(surf, cells, info["kind"], info.get("star", 1), mid,
+                    rot=info.get("rot", 0))
 
 
 def draw_debris(surf, debris):
@@ -403,7 +447,7 @@ def draw_piece(surf, piece):
     cells = piece.pts()
     _draw_mass(surf, cells, C.KIND_COLOR[piece.kind],
                outline=(255, 255, 255), outline_w=2)
-    _piece_unit(surf, cells, piece.kind, 1, mid)
+    _piece_unit(surf, cells, piece.kind, 1, mid, rot=getattr(piece, "rot", 0))
 
 
 def draw_ghost(surf, board, piece):
@@ -557,7 +601,7 @@ def draw_hud(surf, state):
              C.KIND_COLOR[nxt.kind], align="right")
 
     # 底部操作提示
-    hint = "← → 移动    ↓ 加速    空格 落底    ESC 退出"
+    hint = "← → 移动    ↑ / R 顺时针旋转    Z 逆时针    ↓ 加速    空格 落底    ESC 退出"
     rect = text(surf, hint, (C.WIDTH // 2, C.HEIGHT - 30), 18, C.TEXT_DIM, align="center")
     # 提示条背景压在画面最下方，不遮建造区
     panel = rect.inflate(28, 12)

@@ -1,4 +1,4 @@
-﻿"""无窗口自检：验证规则逻辑 + 生成截图。
+"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -163,6 +163,19 @@ def test_rules():
                 if r["x"] != ax:
                     moved.append((name, ax, r["x"]))
     check("落位不会自动横移", not moved, f"{len(moved)} 例")
+
+    # 16. 旋转：四种朝向互不相同，转四次回到原形状
+    cells = ((1, 0), (0, 1), (1, 1), (2, 1))
+    seen = {tuple(sorted(cells))}
+    cur = cells
+    for _ in range(3):
+        cur = pieces.rotate_cells(cur, True)
+        seen.add(tuple(sorted(cur)))
+    check("旋转会产生 4 种不同朝向", len(seen) == 4, f"{len(seen)} 种")
+    back = pieces.rotate_cells(cur, True)   # 第 4 次
+    check("转四次回到原形状",
+          tuple(sorted(back)) == tuple(sorted(cells)), "不一致")
+
     b = Board()
     solid_column(b, 16, 13, 19)
     check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, 12)])),

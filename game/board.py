@@ -231,7 +231,8 @@ class Board:
         pid = self.next_pid
         self.next_pid += 1
         for (x, y) in piece.pts_at(ax, ay):
-            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid}
+            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid,
+                                   "rot": getattr(piece, "rot", 0)}
 
     def merge_target(self, cells, ax, ay, kind=None):
         """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**才能合体。

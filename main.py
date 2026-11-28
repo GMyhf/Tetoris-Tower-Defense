@@ -76,6 +76,24 @@ class Game:
                                                   self.piece.y, step):
             self.piece.x += step
 
+    def rotate(self, clockwise=True):
+        """旋转方块；转完撞墙/撞块就尝试左右各踢一格。"""
+        if not self.piece:
+            return
+        new_cells = pieces.rotate_cells(self.piece.cells, clockwise)
+        for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (-2, 0), (2, 0), (0, -2)):
+            nx = self.piece.x + dx
+            ny = self.piece.y + dy
+            if not all(self.board.in_build(nx + px) for px, py in new_cells):
+                continue
+            if any(self.board.is_solid(nx + px, ny + py) for px, py in new_cells):
+                continue
+            self.piece.cells = new_cells
+            self.piece.x = nx
+            self.piece.y = ny
+            self.piece.rot = (self.piece.rot + (1 if clockwise else -1)) % 4
+            return
+
     def step_down(self):
         """下落一格；无法下落则落位结算。返回是否仍在空中。"""
         if self.piece is None:
@@ -300,7 +318,10 @@ class Game:
                 if event.key in (pygame.K_ESCAPE, pygame.K_q):
                     self.running = False
                 elif event.key == pygame.K_r:
-                    self.reset()
+                    if self.combat.state in ("lost", "won"):
+                        self.reset()
+                    else:
+                        self.rotate(True)
                 elif self.combat.state in ("lost", "won"):
                     continue
                 elif event.key == pygame.K_LEFT:
@@ -309,6 +330,10 @@ class Game:
                     self.move(1)
                 elif event.key == pygame.K_DOWN:
                     self.soft_drop = True
+                elif event.key == pygame.K_UP:
+                    self.rotate(True)
+                elif event.key == pygame.K_z:
+                    self.rotate(False)
                 elif event.key == pygame.K_SPACE:
                     self.hard_drop()
             elif event.type == pygame.KEYUP:

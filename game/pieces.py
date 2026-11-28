@@ -50,14 +50,15 @@ VARIANTS = {name: _build_variants(name) for name in BASE}
 class Piece:
     """一个正在下落 / 已落位的方块。"""
 
-    __slots__ = ("name", "cells", "kind", "x", "y")
+    __slots__ = ("name", "cells", "kind", "x", "y", "rot")
 
-    def __init__(self, name, cells, kind, x=0, y=0):
+    def __init__(self, name, cells, kind, x=0, y=0, rot=0):
         self.name = name
         self.cells = cells      # tuple[(dx, dy), ...]
-        self.kind = kind        # ranged / melee / heal
+        self.kind = kind        # rifle / sniper / shotgun / heal
         self.x = x              # 方块左上角锚点
         self.y = y
+        self.rot = rot          # 旋转了几次（0-3），决定方块内小人的朝向
 
     # --- 几何 ---
     def pts(self):
@@ -84,7 +85,13 @@ class Piece:
                 sum(py for _, py in pts) / len(pts) + 0.5)
 
     def copy_at(self, x, y):
-        return Piece(self.name, self.cells, self.kind, x, y)
+        return Piece(self.name, self.cells, self.kind, x, y, self.rot)
+
+
+def rotate_cells(cells, clockwise=True):
+    """旋转 90 度并归一化回左上角。"""
+    rot = _rot90(cells) if clockwise else _rot90(_rot90(_rot90(cells)))
+    return _normalize(rot)
 
 
 def random_piece(rng: random.Random) -> Piece:
