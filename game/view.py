@@ -514,22 +514,63 @@ def draw_monsters(surf, monsters, t=0.0):
         pygame.draw.rect(surf, (110, 220, 130) if ratio > 0.4 else (240, 120, 110), fill)
 
 
-def draw_boss_warning(surf, t):
+def _hazard_strip(surf, rect, phase, bg=(26, 6, 6), stripe=(255, 194, 64)):
+    """警示斜纹条：黄黑相间，会横向滚动。"""
+    lay = pygame.Surface(rect.size, pygame.SRCALPHA)
+    lay.fill(bg + (240,))
+    w, h = rect.size
+    step = 26
+    off = int(phase * 70) % step
+    for x in range(-h - step, w + step, step):
+        x0 = x + off
+        pygame.draw.polygon(lay, stripe + (235,), [
+            (x0, h), (x0 + step // 2, h),
+            (x0 + step // 2 + h, 0), (x0 + h, 0)])
+    surf.blit(lay, rect.topleft)
+
+
+def _glow_text(surf, s, center, size, color, glow):
+    """带辉光的文字：先叠几层模糊的暗色，再压上本体。"""
+    f = get_font(size, True)
+    base = f.render(s, True, glow)
+    for dx, dy in ((-4, 0), (4, 0), (0, -4), (0, 4),
+                   (-3, -3), (3, 3), (-3, 3), (3, -3)):
+        img = base.copy()
+        img.set_alpha(90)
+        surf.blit(img, (center[0] - base.get_width() // 2 + dx,
+                        center[1] - base.get_height() // 2 + dy))
+    img = f.render(s, True, color)
+    surf.blit(img, (center[0] - img.get_width() // 2,
+                    center[1] - img.get_height() // 2))
+
+
+def draw_boss_warning(surf, t, wave=None):
     """Boss 波之前的预警横幅。"""
     w = C.WIDTH - 260          # 不遮住右边的商店
-    band = pygame.Rect(0, 210, w, 120)
-    lay = pygame.Surface(band.size, pygame.SRCALPHA)
-    lay.fill((60, 6, 6, 190))
-    surf.blit(lay, band.topleft)
-    pygame.draw.line(surf, (255, 70, 70), (0, band.top), (w, band.top), 3)
-    pygame.draw.line(surf, (255, 70, 70), (0, band.bottom), (w, band.bottom), 3)
+    top, height = 212, 152
+    band = pygame.Rect(0, top, w, height)
+    pulse = 0.5 + 0.5 * math.sin(t * 5.0)
 
-    pulse = 0.5 + 0.5 * math.sin(t * 8.0)
-    col = (255, int(70 + 120 * pulse), int(70 + 60 * pulse))
+    # 中间亮、两边淡的红色渐变底
+    lay = pygame.Surface(band.size, pygame.SRCALPHA)
+    for y in range(height):
+        k = 1.0 - abs(y - height / 2) / (height / 2)
+        alpha = int(120 + 90 * k + 25 * pulse * k)
+        pygame.draw.line(lay, (70, 6, 6, alpha), (0, y), (w, y))
+    surf.blit(lay, band.topleft)
+
+    # 上下两条滚动的警示斜纹
+    _hazard_strip(surf, pygame.Rect(0, top, w, 12), t)
+    _hazard_strip(surf, pygame.Rect(0, top + height - 12, w, 12), t)
+
     cx = w // 2
-    text(surf, "WARNING!", (cx, band.y + 16), 30, col, bold=True, align="center")
-    text(surf, "BOSS  FIGHT", (cx, band.y + 56), 46, (255, 240, 240),
-         bold=True, align="center")
+    _glow_text(surf, "W A R N I N G", (cx, top + 42), 28,
+               (255, int(120 + 100 * pulse), 120), (120, 0, 0))
+    _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), 52,
+               (255, 250, 250), (140, 10, 10))
+    if wave:
+        text(surf, f"第 {wave} 波 · 首领来袭", (cx, top + 116), 17,
+             (255, 220, 220), align="center")
 
 
 def draw_choices(surf, choices, cursor, gold, sandbox):

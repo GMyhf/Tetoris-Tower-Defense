@@ -327,7 +327,9 @@ class Game:
         view.draw_shocks(self.screen, self.combat.shocks)
         view.draw_monsters(self.screen, self.combat.monsters, self.time)
         if self.combat.boss_warning:
-            view.draw_boss_warning(self.screen, self.time)
+            c = self.combat
+            wave_no = c.wave + 1 if c.state in ("cleared", "ready") else c.wave
+            view.draw_boss_warning(self.screen, self.time, wave_no)
 
         stats = (f"放置 {self.placed}　合体 {self.merged}　"
                  f"碎裂 {self.shattered}　坍塌 {self.lost}")
