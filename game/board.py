@@ -1,4 +1,4 @@
-﻿"""棋盘 / 落位判定 / 重心稳定判定。
+"""棋盘 / 落位判定 / 重心稳定判定。
 
 对应《规则说明书》第 4 章。这里没有任何物理引擎，
 全部是格子级的离散判定，因此行为完全可预测、可单步调试。
@@ -27,9 +27,12 @@ class Board:
         """x 是否在建造区横向范围内。"""
         return C.BUILD_X0 <= x <= C.BUILD_X1
 
+    def is_platform_x(self, x):
+        return C.PLATFORM_X0 <= x <= C.PLATFORM_X1
+
     def is_floor(self, x, y):
-        """该格是否是支撑面：悬空平台（建造区那一行）。"""
-        return y == C.PLATFORM_ROW and self.in_build(x) and x not in self.holes
+        """该格是否是支撑面：悬空平台（平台那一行，只有平台宽度内有支撑）。"""
+        return y == C.PLATFORM_ROW and self.is_platform_x(x) and x not in self.holes
 
     def is_solid(self, x, y):
         """碰撞用：越界、平台、已有方块都算实体。
@@ -167,6 +170,48 @@ class Board:
                 "lo": min(x for x, _ in contacts),
                 "hi": max(x for x, _ in contacts) + 1}
 
+    def base_contacts(self, extra_cells=()):
+        """结构"踩"在平台上的那些格子的 x 坐标。"""
+        cells = set(self.blocks) | set(extra_cells)
+        return [x for (x, y) in cells if self.is_floor(x, y + 1)]
+
+    def structure_stable(self, extra_cells=()):
+        """整体重心是否落在平台接触带的跨度内（含容差）。
+
+        只看**整座塔的总重心**，不看每一层、也不限制能往外挑多远 ——
+        只要总重心还压在平台上，伸多远都算稳。
+        """
+        cells = set(self.blocks) | set(extra_cells)
+        if not cells:
+            return True
+        xs = self.base_contacts(extra_cells)
+        if not xs:
+            return False
+        cx = sum(x + 0.5 for x, _ in cells) / len(cells)
+        lo = min(xs) - C.COLLAPSE_MARGIN
+        hi = max(xs) + 1 + C.COLLAPSE_MARGIN
+        return lo <= cx <= hi
+
+    def grounded_cells(self):
+        """从贴着平台的格子出发沿方块连通性扩散 —— 得到"还有支撑"的格子。"""
+        stack = [c for c in self.blocks if self.is_floor(c[0], c[1] + 1)]
+        seen = set(stack)
+        while stack:
+            x, y = stack.pop()
+            for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if nb in self.blocks and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        return seen
+
+    def drop_unsupported(self):
+        """拆掉支撑后，和平台失去连接的方块会掉下去。返回掉落的格子。"""
+        grounded = self.grounded_cells()
+        drop = [c for c in self.blocks if c not in grounded]
+        for c in drop:
+            self.blocks.pop(c, None)
+        return drop
+
     def check_final(self, cells, ax, ay):
         """给定一个确定的落点，判断它成不成立；返回 (是否合法, 失败原因)。
 
@@ -180,7 +225,8 @@ class Board:
             return False, "跌落"          # 从平台边缘掉下去，摔到地面
         if any((x, y) in self.blocks for x, y in pts):
             return False, "重叠"          # 正常不会发生，防御性判断
-        # 注意：不再判定"重心/倾倒"，方块落在哪儿就待在哪儿（允许向外悬空搭建）
+        if not self.structure_stable(pts):
+            return False, "失衡"          # 整座塔的重心压不住平台了
         return True, ""
 
     def evaluate(self, cells, ax, ay):

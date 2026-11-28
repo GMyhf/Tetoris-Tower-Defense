@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -101,8 +101,8 @@ def draw_background(surf, board):
 
 def draw_platform(surf, board):
     """悬空部署平台：方块垒在它上面，怪物从它下面走过去。"""
-    x0 = C.BUILD_X0 * C.CELL
-    x1 = (C.BUILD_X1 + 1) * C.CELL
+    x0 = C.PLATFORM_X0 * C.CELL
+    x1 = (C.PLATFORM_X1 + 1) * C.CELL
     y = C.PLATFORM_ROW * C.CELL
 
     # 平台下方的投影，制造"悬空"的观感
@@ -110,7 +110,7 @@ def draw_platform(surf, board):
     shadow.fill((0, 0, 0, 90))
     surf.blit(shadow, (x0, y + C.CELL))
 
-    for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
+    for x in range(C.PLATFORM_X0, C.PLATFORM_X1 + 1):
         cell = pygame.Rect(x * C.CELL, y, C.CELL, C.CELL)
         if x in board.holes:
             pygame.draw.rect(surf, C.HOLE, cell)
@@ -846,8 +846,8 @@ def draw_effects(surf, particles, floaters):
 # ----------------------------------------------------------------------
 def draw_base_hp(surf, hp, hp_max):
     """基地血条画在部署平台的正面 —— 血条贴在"基地"上比放在角落直观。"""
-    x0 = C.BUILD_X0 * C.CELL + 5
-    x1 = (C.BUILD_X1 + 1) * C.CELL - 5
+    x0 = C.PLATFORM_X0 * C.CELL + 5
+    x1 = (C.PLATFORM_X1 + 1) * C.CELL - 5
     y = C.PLATFORM_ROW * C.CELL + 14
     h = 14
     w = x1 - x0

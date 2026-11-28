@@ -53,13 +53,15 @@ def test_rules():
     b = Board()
     b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
-    check("单点支撑的横 I 现在允许放置（坍塌已移除）", ok, f"reason={reason}")
+    check("悬在半空、没踩到平台的方块判定为失衡", (not ok) and reason == "失衡",
+          f"reason={reason}")
 
     # 3. 同样的横 I 架在两端柱子上 → 跨空架桥，稳定
     b = Board()
-    b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
-    b.blocks[(19, 14)] = {"kind": "rifle", "center": (19.5, 14.5)}
-    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
+    base_y = C.PLATFORM_ROW - 1
+    b.blocks[(16, base_y)] = {"kind": "rifle", "center": (16.5, base_y)}
+    b.blocks[(19, base_y)] = {"kind": "rifle", "center": (19.5, base_y)}
+    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, base_y - 1)
     check("跨空架桥判定为稳定", ok, f"reason={reason}")
 
     # 4. 从平台的镂空处掉下去 → 跌落
@@ -71,8 +73,9 @@ def test_rules():
 
     # 5. 落到建造区外 → 越界
     b = Board()
-    y = b.landing_y([(0, 0), (1, 0), (2, 0), (3, 0)], 27, 0)
-    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 27, y)
+    out_x = C.BUILD_X1 + 1
+    y = b.landing_y([(0, 0), (1, 0), (2, 0), (3, 0)], out_x, 0)
+    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], out_x, y)
     check("落出建造区判定为越界", (not ok) and reason == "越界", f"reason={reason}")
 
     # 6. 平台上平放 → 通过
@@ -114,7 +117,7 @@ def test_rules():
 
     # 11. 横向越界仍然失败
     b = Board()
-    res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 26, 0)
+    res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], C.BUILD_X1 + 1, 0)
     check("横向越界时判定失败", (not res["ok"]) and res["reason"] == "越界",
           f"res={res}")
 
