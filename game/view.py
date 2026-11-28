@@ -862,45 +862,63 @@ def draw_effects(surf, particles, floaters):
 # ----------------------------------------------------------------------
 # HUD
 # ----------------------------------------------------------------------
+def draw_base_hp(surf, hp, hp_max):
+    """基地血条画在部署平台的正面 —— 血条贴在"基地"上比放在角落直观。"""
+    x0 = C.BUILD_X0 * C.CELL + 5
+    x1 = (C.BUILD_X1 + 1) * C.CELL - 5
+    y = C.PLATFORM_ROW * C.CELL + 14
+    h = 14
+    w = x1 - x0
+    ratio = max(0.0, min(1.0, hp / hp_max))
+
+    pygame.draw.rect(surf, (18, 20, 26), (x0, y, w, h), border_radius=6)
+    col = ((92, 222, 132) if ratio > 0.5 else
+           (250, 200, 80) if ratio > 0.25 else (240, 80, 80))
+    fill = pygame.Rect(x0 + 2, y + 2, int((w - 4) * ratio), h - 4)
+    if fill.width > 0:
+        pygame.draw.rect(surf, col, fill, border_radius=4)
+    pygame.draw.rect(surf, (120, 130, 150), (x0, y, w, h), width=1, border_radius=6)
+    text(surf, f"{int(hp)} / {hp_max}", (x0 + w // 2, y + 1), 12, (245, 248, 255),
+         bold=True, align="center")
+
+
 def draw_hud(surf, state):
-    hp_ratio = max(0.0, state["hp"] / C.CORE_MAX_HP)
-
-    # 血条
-    bar_bg = pygame.Rect(24, 26, 250, 20)
-    pygame.draw.rect(surf, (44, 30, 34), bar_bg, border_radius=6)
-    fill = bar_bg.copy()
-    fill.width = int(bar_bg.width * hp_ratio)
-    color = (90, 220, 130) if hp_ratio > 0.5 else ((250, 200, 80) if hp_ratio > 0.25 else (240, 80, 80))
-    pygame.draw.rect(surf, color, fill, border_radius=6)
-    pygame.draw.rect(surf, (120, 130, 150), bar_bg, width=2, border_radius=6)
-    text(surf, f"基地 {state['hp']} / {C.CORE_MAX_HP}", (24, 52), 16, C.TEXT_DIM)
-
     # 金币
-    text(surf, "金币", (24, 84), 16, C.TEXT_DIM)
+    text(surf, "金币", (24, 24), 15, C.TEXT_DIM)
     gold_color = (250, 210, 110) if state["gold"] >= 0 else (250, 90, 90)
-    text(surf, str(state["gold"]), (68, 80), 26, gold_color, bold=True)
+    text(surf, str(state["gold"]), (66, 20), 28, gold_color, bold=True)
     if state.get("sandbox"):
-        text(surf, "沙盒", (150, 92), 15, C.TEXT_DIM)
+        text(surf, "沙盒", (160, 32), 14, C.TEXT_DIM)
 
-    # 波次
-    text(surf, f"波次 {state['wave']} / {state['wave_total']}", (24, 120), 16, C.TEXT_DIM)
-
+    # 波次：放大、加框，做成一眼就能看到的主信息
     combat = state.get("combat")
+    box = pygame.Rect(18, 62, 236, 108)
+    pygame.draw.rect(surf, (24, 28, 38), box, border_radius=10)
+    pygame.draw.rect(surf, (56, 66, 88), box, width=2, border_radius=10)
+
+    text(surf, "波次", (box.x + 14, box.y + 8), 14, C.TEXT_DIM)
+    wave_txt = f"{state['wave']}"
+    text(surf, wave_txt, (box.x + 60, box.y + 2), 40, (255, 236, 170), bold=True)
+    wt = get_font(40, True).render(wave_txt, True, (255, 236, 170))
+    text(surf, f"/ {state['wave_total']}", (box.x + 66 + wt.get_width(), box.y + 20), 20,
+         C.TEXT_DIM)
+
     if combat is not None:
         n = len(combat.monsters) + len(combat.queue)
-        text(surf, f"剩余怪物 {n}", (24, 144), 16, C.TEXT_DIM)
+        text(surf, "剩余怪物", (box.x + 14, box.y + 52), 14, C.TEXT_DIM)
+        text(surf, str(n), (box.x + 96, box.y + 44), 26,
+             (255, 120, 120) if n > 0 else (140, 220, 160), bold=True)
+
         if combat.state == "wave":
             t = max(0.0, combat.wave_timer)
-            col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT_DIM)
+            col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT)
             label = "狂怒！" if combat.enraged else f"本波剩余 {int(t)}s"
-            text(surf, label, (24, 168), 16, col)
+            text(surf, label, (box.x + 14, box.y + 80), 16, col)
         elif combat.state == "cleared":
-            text(surf, "本波清空", (24, 168), 16, (120, 220, 150))
+            text(surf, "本波清空", (box.x + 14, box.y + 80), 16, (120, 220, 150))
         elif combat.state == "ready":
-            text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波", (24, 168), 16, C.TEXT_DIM)
-
-    if state.get("stats"):
-        text(surf, state["stats"], (24, 196), 15, C.TEXT_DIM)
+            text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波",
+                 (box.x + 14, box.y + 80), 16, C.TEXT_DIM)
 
     # 底部操作提示（随阶段变化）
     hint = state.get("hint") or "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"

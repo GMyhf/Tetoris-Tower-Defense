@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -310,6 +310,7 @@ class Game:
         view.draw_background(self.screen, self.board)
         view.draw_ground(self.screen, self.board)
         view.draw_platform(self.screen, self.board)
+        view.draw_base_hp(self.screen, self.hp, C.CORE_MAX_HP)
         view.draw_blocks(self.screen, self.board)
         view.draw_structure_guides(self.screen, self.board)
         view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
@@ -332,8 +333,7 @@ class Game:
             wave_no = c.wave + 1 if c.state in ("cleared", "ready") else c.wave
             view.draw_boss_warning(self.screen, self.time, wave_no)
 
-        stats = (f"放置 {self.placed}　合体 {self.merged}　"
-                 f"碎裂 {self.shattered}　坍塌 {self.lost}")
+
         view.draw_hud(self.screen, {
             "hp": self.hp,
             "gold": self.gold,
@@ -342,7 +342,7 @@ class Game:
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
-            "stats": stats,
+
             "hint": ("按 1 / 2 / 3 直接购买　　↑ ↓ 选择　空格 确认　　ESC 退出"
                      if self.phase == "pick" else
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
