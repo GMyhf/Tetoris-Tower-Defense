@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -11,6 +11,7 @@
     .venv\\Scripts\\python.exe main.py
 """
 
+import math
 import random
 import sys
 
@@ -493,10 +494,18 @@ class Game:
         cam_x = (C.WIDTH - C.WIDTH * scale) / 2.0
         return src, scale, cam_x
 
+    def _shake_offset(self):
+        """怪物暴走时整个战场轻微抖动，增强冲击感（HUD 不抖）。"""
+        if self.enrage_banner <= 0:
+            return 0
+        amp = 7.0 * min(1.0, self.enrage_banner / 1.8)
+        return int(math.sin(self.time * 46.0) * amp)
+
     def _blit_world(self):
         src, scale, cam_x = self._camera()
+        shake = self._shake_offset()
         if abs(scale - 1.0) < 0.001:
-            self.screen.blit(self.world, (0, 0), src)
+            self.screen.blit(self.world, (0, shake), src)
             return
         size = (int(C.WIDTH * scale), C.HEIGHT)
         # 两侧留白：上面填天空色、地面以下填土色，看起来像画面变窄而不是贴了两条黑边
@@ -510,7 +519,7 @@ class Game:
                              (0, gy, C.WIDTH, int(C.CELL * scale)), 0)
         self.screen.blit(
             pygame.transform.smoothscale(self.world.subsurface(src), size),
-            (int(cam_x), 0))
+            (int(cam_x), shake))
 
     def screen_to_cell(self, pos):
         """屏幕坐标 → 格子坐标（要考虑相机裁剪、等比缩放和水平黑边）。"""
