@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 全局配置。
+"""塔防俄罗斯方块 —— 全局配置。
 
 所有可调数值集中在这里，方便后续打磨平衡性。
 对应《规则说明书》第 2、6、7 章的硬性规定。
@@ -17,23 +17,26 @@ CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心：贴着平台下�
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
 # 四种塔，全部是"远程类"（近战范围塔太鸡肋，已移除）
+# 射程按"水平距离 + 垂直距离 × 0.5"算：塔垒高了也不至于完全够不着地面
+VERTICAL_RANGE_WEIGHT = 0.5
+
 # 七种塔，机制各不相同：单体 / 多目标 / 持续伤害 / 减速 / 链式 / 超远 / 治疗
 TOWER = {
     # 基础单体，稳、便宜
-    "rifle":   {"range": 8.0,  "cooldown": 0.70, "damage": 5},
+    "rifle":   {"range": 9.0,  "cooldown": 0.70, "damage": 5},
     # 超远、高单发、极慢——专治 Boss
-    "sniper":  {"range": 13.0, "cooldown": 2.40, "damage": 26},
+    "sniper":  {"range": 15.0, "cooldown": 2.40, "damage": 26},
     # 投石车：抛射延迟命中，落点范围伤害
-    "catapult": {"range": 9.0, "cooldown": 2.20, "damage": 18,
+    "catapult": {"range": 10.0, "cooldown": 2.20, "damage": 18,
                  "splash": 1.7, "shell_speed": 9.0},
     # 火焰：范围内全部点燃，持续掉血
-    "flamer":  {"range": 4.5,  "cooldown": 1.10, "damage": 2,  "targets": 5,
+    "flamer":  {"range": 5.5,  "cooldown": 1.10, "damage": 2,  "targets": 5,
                 "burn_dps": 7.0, "burn_time": 4.0},
     # 冰冻：伤害极低，但把怪冻慢
-    "frost":   {"range": 7.5,  "cooldown": 2.00, "damage": 1,  "targets": 3,
+    "frost":   {"range": 8.5,  "cooldown": 2.00, "damage": 1,  "targets": 3,
                 "slow": 0.45, "slow_time": 3.0},
     # 电磁：闪电在怪之间跳，每跳伤害衰减
-    "tesla":   {"range": 8.5,  "cooldown": 1.60, "damage": 10, "chain": 3,
+    "tesla":   {"range": 9.5,  "cooldown": 1.60, "damage": 10, "chain": 3,
                 "chain_range": 3.5, "chain_falloff": 0.7},
     # 治疗：回核心血
     "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},

@@ -84,13 +84,21 @@ class Combat:
         dmg = st["damage"] * (C.STAR_DAMAGE_RATE ** (star - 1))
         return st["range"], cd, dmg
 
+    def _visible(self, m):
+        """只打屏幕内的怪 —— 别对着还没进场的敌人开火。"""
+        return (-0.5 <= m.x <= C.COLS + 0.5) and (-1.0 <= m.y <= C.ROWS)
+
+    def _dist(self, m, cx, cy):
+        """有效距离：垂直方向按 VERTICAL_RANGE_WEIGHT 折算，塔垒高了也够得着地面。"""
+        return math.hypot(m.x - cx, (m.y - cy) * C.VERTICAL_RANGE_WEIGHT)
+
     def _targets_in_range(self, cx, cy, reach, limit=1):
-        """范围内最近的若干个怪。霰弹塔一次能打好几个。"""
+        """范围内最近的若干个怪。霰弹类一次能打好几个。"""
         cand = []
         for m in self.monsters:
-            if not m.alive:
+            if not m.alive or not self._visible(m):
                 continue
-            d = math.hypot(m.x - cx, m.y - cy)
+            d = self._dist(m, cx, cy)
             if d <= reach:
                 cand.append((d, m))
         cand.sort(key=lambda t: t[0])
@@ -179,7 +187,7 @@ class Combat:
 
             nxt, best = None, st["chain_range"]
             for m in self.monsters:
-                if not m.alive or m in hit:
+                if not m.alive or m in hit or not self._visible(m):
                     continue
                 dist = math.hypot(m.x - cur.x, m.y - cur.y)
                 if dist <= best:
@@ -345,15 +353,18 @@ class Combat:
         return 1.0 + C.WAVE_HP_STEP * (wave - 1)
 
     def _spawn(self, kind):
-        if kind == "fly":
-            x = self.rng.uniform(C.CORE_X - 6, C.CORE_X + 6)
-            self.monsters.append(Monster(kind, x, -0.5, self._hp_mult(self.wave)))
-            return
         side = self.rng.choice([-1, 1])
         if kind == "boss":
             x = -2.5 if side < 0 else C.COLS + 1.5
         else:
             x = -1.5 if side < 0 else C.COLS + 0.5
+
+        if kind == "fly":
+            # 飞行怪也从两侧来，只是飞在半空
+            y = self.rng.uniform(4.0, 11.0)
+            self.monsters.append(Monster(kind, x, y, self._hp_mult(self.wave)))
+            return
+
         m = Monster(kind, x, 19.0, self._hp_mult(self.wave))
         if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
             m.final = True
