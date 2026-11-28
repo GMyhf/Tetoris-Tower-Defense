@@ -935,6 +935,19 @@ def draw_title(surf, t):
          (90, 98, 116), align="right")
 
 
+def draw_hover(surf, board, cell):
+    """鼠标悬停在可拆除的方块上时，画一个红色提示框。"""
+    if not cell:
+        return
+    if cell not in board.blocks:
+        return
+    rect = pygame.Rect(cell[0] * C.CELL, cell[1] * C.CELL, C.CELL, C.CELL)
+    lay = pygame.Surface(rect.size, pygame.SRCALPHA)
+    lay.fill((255, 90, 90, 70))
+    surf.blit(lay, rect.topleft)
+    pygame.draw.rect(surf, (255, 120, 120), rect, 2)
+
+
 def draw_pause(surf, cursor):
     """暂停遮罩 + 菜单。"""
     mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)

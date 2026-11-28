@@ -55,7 +55,7 @@ STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
 # 速度单位：格 / 秒
 MONSTER = {
     "walk":   {"hp": 40, "speed": 2.4, "dmg": 6, "cd": 1.0, "gold": 12},
-    "fly":    {"hp": 28, "speed": 3.0, "dmg": 6, "cd": 1.0, "gold": 15},
+    "fly":    {"hp": 28, "speed": 4.6, "dmg": 6, "cd": 1.0, "gold": 15},
     "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 8},
     # Boss：又大又慢又肉，一格挡住它根本不够看
     "boss":   {"hp": 620, "speed": 0.85, "dmg": 22, "cd": 1.1, "gold": 260, "size": 2},
@@ -100,6 +100,8 @@ RAGE_SPEED_MULT = 2.0
 
 # ---------------- 规则数值 ----------------
 START_GOLD = 200             # 开局启动资金
+DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
+MERGE_BIAS_CELLS = 70        # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 

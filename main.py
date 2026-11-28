@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -64,6 +64,7 @@ class Game:
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
+        self.hover_cell = None       # 鼠标悬停的格子（用于高亮可拆除的方块）
         self.title_t = 0.0
         self.rot_flash = 0.0
         self.time = 0.0
@@ -84,12 +85,39 @@ class Game:
     # 三选一
     # ==================================================================
     def roll_choices(self):
-        """抽三块候选：形状、朝向、类型都随机，价格按类型分档。"""
+        """抽三块候选：形状、朝向、类型都随机，价格按类型分档。
+
+        后期场上快满了、没地方放新塔时，会保证至少有一个**能和场上某块合体升级**
+        的候选 —— 否则玩家到中后期就只能干看着，没有可操作的事。
+        """
         self.choices = []
         for _ in range(3):
             p = pieces.random_piece(self.rng)
             self.choices.append({"piece": p, "cost": C.COST[p.kind]})
+
+        if self.board.blocks and self.board.count() >= C.MERGE_BIAS_CELLS:
+            upgradeable = self._upgradeable_targets()
+            if upgradeable:
+                p = self.rng.choice(upgradeable)
+                self.choices[self.rng.randrange(3)] = {
+                    "piece": p.copy_at(0, 0), "cost": C.COST[p.kind]}
+
         self.cursor = 0
+
+    def _upgradeable_targets(self):
+        """场上还没满星、可以继续合体升星的方块（按 类型 + 形状 + 朝向 去重）。"""
+        seen = {}
+        for info in self.board.blocks.values():
+            if info["star"] >= C.STAR_MAX or info["kind"] == "heal":
+                continue
+            shape = info.get("shape")
+            if not shape:
+                continue
+            key = (info.get("pid"), shape, info["kind"])
+            if key in seen:
+                continue
+            seen[key] = (shape, info["kind"])
+        return [pieces.Piece("?", shape, kind) for shape, kind in seen.values()]
 
     def confirm_choice(self, index=0):
         """确认选择：把选中的方块拿到手里开始下落。数字键 1/2/3 各对应一张。"""
@@ -267,6 +295,17 @@ class Game:
         self.toast = msg
         self.toast_timer = 1.6
 
+    def demolish_at(self, pos):
+        """右键拆除一格塔，返还部分金币。用来在后期把弱塔换成强塔。"""
+        cell = (pos[0] // C.CELL, pos[1] // C.CELL)
+        info = self.board.blocks.get(cell)
+        if info is None:
+            return
+        refund = int(C.COST[info["kind"]] * C.DEMOLISH_REFUND)
+        self.board.remove_cell(*cell)
+        self.gold += refund
+        self._show_toast(f"拆除 {C.KIND_NAME[info['kind']]}  +{refund} 金")
+
     # ==================================================================
     # 每帧更新
     # ==================================================================
@@ -346,10 +385,12 @@ class Game:
             "sandbox": self.sandbox,
             "combat": self.combat,
 
-            "hint": ("按 1 / 2 / 3 购买方块　　ESC 暂停"
+            "hint": ("按 1 / 2 / 3 购买方块　　右键拆除方块　　ESC 暂停"
                      if self.phase == "pick" else
-                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 暂停"),
+                     "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    右键拆除    ESC 暂停"),
         })
+
+        view.draw_hover(self.screen, self.board, self.hover_cell)
 
         if self.paused:
             view.draw_pause(self.screen, self.pause_cursor)
@@ -377,6 +418,12 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+            elif event.type == pygame.MOUSEMOTION:
+                if self.scene == "game":
+                    self.hover_cell = (event.pos[0] // C.CELL, event.pos[1] // C.CELL)
+            elif (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3
+                  and self.scene == "game" and not self.paused):
+                self.demolish_at(event.pos)
             elif event.type == pygame.KEYDOWN and self.scene == "title":
                 if event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
                     self.start_game()

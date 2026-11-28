@@ -1,4 +1,4 @@
-"""棋盘 / 落位判定 / 重心稳定判定。
+﻿"""棋盘 / 落位判定 / 重心稳定判定。
 
 对应《规则说明书》第 4 章。这里没有任何物理引擎，
 全部是格子级的离散判定，因此行为完全可预测、可单步调试。
@@ -231,9 +231,13 @@ class Board:
         """放置方块：每一格各自成为一个独立单位（塔），并记录它属于哪一块。"""
         pid = self.next_pid
         self.next_pid += 1
-        for (x, y) in piece.pts_at(ax, ay):
+        pts = list(piece.pts_at(ax, ay))
+        mx = min(x for x, _ in pts)
+        my = min(y for _, y in pts)
+        shape = tuple(sorted((x - mx, y - my) for x, y in pts))
+        for (x, y) in pts:
             self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid,
-                                   "rot": getattr(piece, "rot", 0)}
+                                   "rot": getattr(piece, "rot", 0), "shape": shape}
 
     def merge_target(self, cells, ax, ay, kind=None):
         """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**，且完全覆盖那一块。
@@ -276,6 +280,10 @@ class Board:
             info = self.blocks.get(c)
             if info:
                 info["star"] = min(C.STAR_MAX, info["star"] + 1)
+
+    def remove_cell(self, x, y):
+        """拆掉一格（独立塔），返回原本的信息；没东西就返回 None。"""
+        return self.blocks.pop((x, y), None)
 
     def count(self):
         return len(self.blocks)
