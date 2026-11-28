@@ -55,6 +55,7 @@ class Game:
         self.debris = []
 
         self.running = True
+        self.rot_flash = 0.0
         self.next_piece = pieces.random_piece(self.rng)
         self.piece = None
         self.fall_timer = 0.0
@@ -77,9 +78,9 @@ class Game:
             self.piece.x += step
 
     def rotate(self, clockwise=True):
-        """旋转方块；转完撞墙/撞块就尝试左右各踢一格。"""
+        """旋转方块；转完撞墙/撞块就尝试左右各踢一格。返回是否转成功。"""
         if not self.piece:
-            return
+            return False
         new_cells = pieces.rotate_cells(self.piece.cells, clockwise)
         for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (-2, 0), (2, 0), (0, -2)):
             nx = self.piece.x + dx
@@ -92,7 +93,11 @@ class Game:
             self.piece.x = nx
             self.piece.y = ny
             self.piece.rot = (self.piece.rot + (1 if clockwise else -1)) % 4
-            return
+            self.rot_flash = 0.18
+            return True
+        self.rot_flash = 0.0
+        self._show_toast("这里转不动")
+        return False
 
     def step_down(self):
         """下落一格；无法下落则落位结算。返回是否仍在空中。"""
@@ -267,9 +272,12 @@ class Game:
         view.draw_structure_guides(self.screen, self.board)
         view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
 
+        if self.rot_flash > 0:
+            self.rot_flash = max(0.0, self.rot_flash - dt)
+
         if self.piece is not None:
             view.draw_ghost(self.screen, self.board, self.piece)
-            view.draw_piece(self.screen, self.piece)
+            view.draw_piece(self.screen, self.piece, flash=self.rot_flash > 0)
 
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)

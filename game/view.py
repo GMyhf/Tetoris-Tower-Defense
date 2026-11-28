@@ -442,11 +442,15 @@ def draw_core(surf, board, hp_ratio=1.0):
 # ----------------------------------------------------------------------
 # 正在下落的方块 + 落点预览
 # ----------------------------------------------------------------------
-def draw_piece(surf, piece):
+def draw_piece(surf, piece, flash=False):
     mid = C.CORE_X + C.CORE_W / 2
     cells = piece.pts()
     _draw_mass(surf, cells, C.KIND_COLOR[piece.kind],
                outline=(255, 255, 255), outline_w=2)
+    if flash:
+        # 旋转成功的提示：外轮廓闪一下
+        box = _mass_rect(cells)
+        pygame.draw.rect(surf, (255, 240, 150), box.inflate(6, 6), 2, border_radius=8)
     _piece_unit(surf, cells, piece.kind, 1, mid, rot=getattr(piece, "rot", 0))
 
 
