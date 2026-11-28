@@ -1,4 +1,4 @@
-﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -549,12 +549,57 @@ def draw_shocks(surf, shocks):
         surf.blit(lay, (x * C.CELL + C.CELL / 2 - r, y * C.CELL + C.CELL / 2 - r))
 
 
+def _draw_burn(surf, px, py, t, scale=1.0):
+    """燃烧：脚下冒三簇火舌，外焰橙、内焰黄，随时间跳动。"""
+    base = py + 10 * scale
+    for i in range(3):
+        ph = t * 8.5 + i * 2.1
+        h = (11 + 6 * math.sin(ph)) * scale
+        w = 7 * scale
+        x = px + (i - 1) * 6 * scale
+        pygame.draw.polygon(surf, (236, 92, 34), [
+            (x - w / 2, base), (x, base - h), (x + w / 2, base)])
+        pygame.draw.polygon(surf, (255, 196, 84), [
+            (x - w * 0.26, base - 1), (x, base - h * 0.62), (x + w * 0.26, base - 1)])
+        pygame.draw.polygon(surf, (255, 246, 210), [
+            (x - w * 0.12, base - 1), (x, base - h * 0.34), (x + w * 0.12, base - 1)])
+
+
+def _draw_frost(surf, px, py, t, scale=1.0):
+    """减速：身上结一圈冰锥 + 薄霜壳。"""
+    pulse = 1.0 + 0.08 * math.sin(t * 4.0)
+    r = 13 * scale * pulse
+    for i in range(4):
+        ang = math.pi / 4 + i * math.pi / 2
+        cx = px + math.cos(ang) * r
+        cy = py + math.sin(ang) * r * 0.85
+        dx = math.cos(ang) * 4.5 * scale
+        dy = math.sin(ang) * 4.5 * scale
+        tip = (cx + dx, cy + dy)
+        side = (-dy * 0.45, dx * 0.45)
+        pygame.draw.polygon(surf, (150, 226, 255), [
+            (cx - side[0], cy - side[1]), tip, (cx + side[0], cy + side[1])])
+        pygame.draw.polygon(surf, (226, 246, 255), [
+            (cx - side[0] * 0.4, cy - side[1] * 0.4), tip,
+            (cx + side[0] * 0.4, cy + side[1] * 0.4)])
+    # 薄霜壳
+    shell = pygame.Surface((int(30 * scale), int(30 * scale)), pygame.SRCALPHA)
+    pygame.draw.circle(shell, (150, 220, 255, 40),
+                       (int(15 * scale), int(15 * scale)), int(13 * scale))
+    surf.blit(shell, (px - 15 * scale, py - 15 * scale))
+
+
 def draw_monsters(surf, monsters, t=0.0):
     for m in monsters:
         px, py = m.draw_pos()
         tint = "burn" if m.burn_t > 0 else ("slow" if m.slow_t > 0 else None)
         img = _monster_sprite(m.kind, flash=m.hit_flash > 0, tint=tint)
+        sc = 1.0 if m.size == 1 else 1.6
         surf.blit(img, (px - img.get_width() / 2, py - img.get_height() / 2))
+        if m.burn_t > 0:
+            _draw_burn(surf, px, py, t, sc)
+        if m.slow_t > 0:
+            _draw_frost(surf, px, py, t, sc)
 
         if m.kind == "boss":
             # Boss：红色描边 + 呼吸感的警示圈；最终 Boss 换成金色
