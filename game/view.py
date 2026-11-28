@@ -882,43 +882,66 @@ def draw_base_hp(surf, hp, hp_max):
          bold=True, align="center")
 
 
+def _baseline_text(surf, s, x, baseline, size, color, bold=False):
+    """按基线对齐地画一段文字，返回宽度。混字号排版靠它对齐。"""
+    f = get_font(size, bold)
+    img = f.render(s, True, color)
+    surf.blit(img, (x, baseline - f.get_ascent()))
+    return img.get_width()
+
+
 def draw_hud(surf, state):
     # 金币
     text(surf, "金币", (24, 24), 15, C.TEXT_DIM)
     gold_color = (250, 210, 110) if state["gold"] >= 0 else (250, 90, 90)
     text(surf, str(state["gold"]), (66, 20), 28, gold_color, bold=True)
     if state.get("sandbox"):
-        text(surf, "沙盒", (160, 32), 14, C.TEXT_DIM)
+        text(surf, "沙盒", (166, 32), 14, C.TEXT_DIM)
 
-    # 波次：放大、加框，做成一眼就能看到的主信息
+    # 波次面板
     combat = state.get("combat")
-    box = pygame.Rect(18, 62, 236, 108)
-    pygame.draw.rect(surf, (24, 28, 38), box, border_radius=10)
+    box = pygame.Rect(18, 62, 250, 148)
+    pygame.draw.rect(surf, (22, 26, 36), box, border_radius=10)
     pygame.draw.rect(surf, (56, 66, 88), box, width=2, border_radius=10)
+    pygame.draw.rect(surf, (255, 206, 90), (box.x, box.y + 10, 4, box.height - 20),
+                     border_radius=2)
 
-    text(surf, "波次", (box.x + 14, box.y + 8), 14, C.TEXT_DIM)
-    wave_txt = f"{state['wave']}"
-    text(surf, wave_txt, (box.x + 60, box.y + 2), 40, (255, 236, 170), bold=True)
-    wt = get_font(40, True).render(wave_txt, True, (255, 236, 170))
-    text(surf, f"/ {state['wave_total']}", (box.x + 66 + wt.get_width(), box.y + 20), 20,
-         C.TEXT_DIM)
+    text(surf, "WAVE", (box.x + 16, box.y + 10), 13, C.TEXT_DIM, bold=True)
+
+    # 大号波次数字 + 小号总数，按基线对齐
+    base = box.y + 66
+    w1 = _baseline_text(surf, str(state["wave"]), box.x + 16, base, 42,
+                        (255, 236, 170), bold=True)
+    _baseline_text(surf, f"/{state['wave_total']}", box.x + 16 + w1 + 8, base, 18,
+                   C.TEXT_DIM, bold=True)
+
+    # 分隔线
+    pygame.draw.line(surf, (48, 56, 74), (box.x + 16, box.y + 74),
+                     (box.right - 16, box.y + 74), 1)
 
     if combat is not None:
         n = len(combat.monsters) + len(combat.queue)
-        text(surf, "剩余怪物", (box.x + 14, box.y + 52), 14, C.TEXT_DIM)
-        text(surf, str(n), (box.x + 96, box.y + 44), 26,
-             (255, 120, 120) if n > 0 else (140, 220, 160), bold=True)
+        label_x = box.x + 16
+        value_x = box.x + 108
+
+        _baseline_text(surf, "剩余怪物", label_x, box.y + 100, 14, C.TEXT_DIM)
+        _baseline_text(surf, str(n), value_x, box.y + 100, 22,
+                       (255, 120, 120) if n > 0 else (140, 220, 160), bold=True)
 
         if combat.state == "wave":
             t = max(0.0, combat.wave_timer)
             col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT)
-            label = "狂怒！" if combat.enraged else f"本波剩余 {int(t)}s"
-            text(surf, label, (box.x + 14, box.y + 80), 16, col)
+            val = "狂怒！" if combat.enraged else f"{int(t)}s"
+            _baseline_text(surf, "本波剩余", label_x, box.y + 130, 14, C.TEXT_DIM)
+            _baseline_text(surf, val, value_x, box.y + 130, 18, col, bold=True)
         elif combat.state == "cleared":
-            text(surf, "本波清空", (box.x + 14, box.y + 80), 16, (120, 220, 150))
+            _baseline_text(surf, "本波状态", label_x, box.y + 130, 14, C.TEXT_DIM)
+            _baseline_text(surf, "已清空", value_x, box.y + 130, 18, (120, 220, 150),
+                           bold=True)
         elif combat.state == "ready":
-            text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波",
-                 (box.x + 14, box.y + 80), 16, C.TEXT_DIM)
+            _baseline_text(surf, "下波倒计时", label_x, box.y + 130, 14, C.TEXT_DIM)
+            _baseline_text(surf, f"{max(0.0, combat.gap_timer):.0f}s", value_x,
+                           box.y + 130, 18, C.TEXT, bold=True)
 
     # 底部操作提示（随阶段变化）
     hint = state.get("hint") or "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"
