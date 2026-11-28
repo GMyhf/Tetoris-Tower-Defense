@@ -88,25 +88,42 @@ class Game:
     # ==================================================================
     # 三选一
     # ==================================================================
+    def _random_choice(self):
+        p = pieces.random_piece(self.rng)
+        return {"piece": p, "cost": C.COST[p.kind]}
+
     def roll_choices(self):
-        """抽三块候选：形状、朝向、类型都随机，价格按类型分档。
+        """开局抽满三块候选。之后**只刷新被买走的那一格**，另外两格保留不动 ——
+        这样玩家可以留着想要的形状，慢慢等能合体的那一块。
 
-        后期场上快满了、没地方放新塔时，会保证至少有一个**能和场上某块合体升级**
-        的候选 —— 否则玩家到中后期就只能干看着，没有可操作的事。
+        场上方块多到快没地方放时，会保证刷新出来的块能和场上某块合体升级。
         """
-        self.choices = []
-        for _ in range(3):
-            p = pieces.random_piece(self.rng)
-            self.choices.append({"piece": p, "cost": C.COST[p.kind]})
-
-        if self.board.blocks and self.board.count() >= C.MERGE_BIAS_CELLS:
-            upgradeable = self._upgradeable_targets()
-            if upgradeable:
-                p = self.rng.choice(upgradeable)
-                self.choices[self.rng.randrange(3)] = {
-                    "piece": p.copy_at(0, 0), "cost": C.COST[p.kind]}
-
+        self.choices = [self._random_choice() for _ in range(3)]
         self.cursor = 0
+
+    def refresh_choice(self, index):
+        """只刷新第 index 格（买走的那一格），另外两格原样保留。"""
+        if not (0 <= index < len(self.choices)):
+            return
+        self.choices[index] = self._random_choice()
+
+        if not (self.board.blocks and self.board.count() >= C.MERGE_BIAS_CELLS):
+            return
+        if any(self._is_mergeable(ch["piece"]) for ch in self.choices):
+            return
+        targets = self._upgradeable_targets()
+        if targets:
+            p = self.rng.choice(targets)
+            self.choices[index] = {"piece": p.copy_at(0, 0),
+                                   "cost": C.COST[p.kind]}
+
+    def _is_mergeable(self, piece):
+        """这块候选能不能和场上某块合体（同类型 + 同形状）。"""
+        shape = tuple(sorted(piece.cells))
+        for info in self.board.blocks.values():
+            if info["kind"] == piece.kind and info.get("shape") == shape:
+                return True
+        return False
 
     def _upgradeable_targets(self):
         """场上还没满星、可以继续合体升星的方块（按 类型 + 形状 + 朝向 去重）。"""
@@ -145,6 +162,7 @@ class Game:
         ax = (C.BUILD_X0 + C.BUILD_X1 + 1) // 2 - p.width() // 2
         self.piece = p.copy_at(ax, self._spawn_row())
         self.piece_cost = chosen["cost"]
+        self.last_bought = index          # 落位后只刷新这一格
         self.fall_timer = 0.0
         self.soft_drop = False
         self.phase = "fall"
@@ -229,7 +247,8 @@ class Game:
         self.piece = None
         self.piece_cost = 0
         self.phase = "pick"
-        self.roll_choices()
+        # 只刷新刚买走的那一格，另外两格留着 —— 方便玩家攒形状凑合体
+        self.refresh_choice(getattr(self, "last_bought", 0))
 
     # ==================================================================
     # 坍塌
