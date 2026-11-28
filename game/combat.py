@@ -136,7 +136,7 @@ class Combat:
                 self.shells.append({
                     "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
                     "t": 0.0, "dur": max(0.35, dist / st["shell_speed"]),
-                    "dmg": dmg, "splash": st["splash"],
+                    "dmg": dmg, "splash": st["splash"], "target": tgt,
                 })
                 info["cd"] = cd
                 continue
@@ -466,10 +466,14 @@ class Combat:
                 shocks.append(ns)
         self.shocks = shocks
 
-        # 投石车抛射物：沿抛物线飞，落地时对周围造成范围伤害
+        # 投石车抛射物：追踪目标位置，落地时对周围造成范围伤害
         flying = []
         for sh in self.shells:
             sh["t"] += dt
+            tgt = sh.get("target")
+            if tgt is not None and tgt.alive:
+                # 目标还在走，落点跟着它走，否则石头会砸在它走过的空地上
+                sh["tx"], sh["ty"] = tgt.x, tgt.y
             k = min(1.0, sh["t"] / sh["dur"])
             if k >= 1.0:
                 self._catapult_impact(sh)

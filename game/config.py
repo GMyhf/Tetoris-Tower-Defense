@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 全局配置。
+﻿"""塔防俄罗斯方块 —— 全局配置。
 
 所有可调数值集中在这里，方便后续打磨平衡性。
 对应《规则说明书》第 2、6、7 章的硬性规定。
@@ -27,8 +27,8 @@ TOWER = {
     # 超远、高单发、极慢——专治 Boss
     "sniper":  {"range": 15.0, "cooldown": 2.40, "damage": 26},
     # 投石车：抛射延迟命中，落点范围伤害
-    "catapult": {"range": 10.0, "cooldown": 2.20, "damage": 18,
-                 "splash": 1.7, "shell_speed": 9.0},
+    "catapult": {"range": 12.0, "cooldown": 2.20, "damage": 20,
+                 "splash": 2.0, "shell_speed": 12.0},
     # 火焰：范围内全部点燃，持续掉血
     "flamer":  {"range": 5.5,  "cooldown": 1.10, "damage": 2,  "targets": 5,
                 "burn_dps": 7.0, "burn_time": 4.0},
