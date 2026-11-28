@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -23,11 +23,11 @@ from game.combat import Combat
 
 
 class Game:
-    def __init__(self, seed=None, headless=False, sandbox=True, start_wave=None, prep=1.0):
+    def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0):
         pygame.init()
         view.reset_caches()      # pygame 重开后旧的字体/贴图缓存必须清掉
         self.headless = headless
-        self.sandbox = sandbox   # 原型阶段默认沙盒：不扣金币，方便试手感
+        self.sandbox = sandbox   # 仅测试脚本用：不扣金币
         self.screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT))
         pygame.display.set_caption("塔防俄罗斯方块 · 原型 v0.1")
         self.clock = pygame.time.Clock()
@@ -463,7 +463,7 @@ def main():
         start_wave = C.BOSS_WAVES[0]     # 直接进 Boss 波
         prep = 12.0                       # 但先给 12 秒摆塔
 
-    sandbox = "--economy" not in sys.argv
+    sandbox = "--sandbox" in sys.argv      # 调试用，正常游玩一律真实扣费
     Game(seed=seed, sandbox=sandbox, start_wave=start_wave, prep=prep).run()
 
 

@@ -973,8 +973,7 @@ def draw_hud(surf, state):
     text(surf, "金币", (24, 24), 15, C.TEXT_DIM)
     gold_color = (250, 210, 110) if state["gold"] >= 0 else (250, 90, 90)
     text(surf, str(state["gold"]), (66, 20), 28, gold_color, bold=True)
-    if state.get("sandbox"):
-        text(surf, "沙盒", (166, 32), 14, C.TEXT_DIM)
+
 
     # 波次面板
     combat = state.get("combat")
