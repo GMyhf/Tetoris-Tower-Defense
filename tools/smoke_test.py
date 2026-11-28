@@ -192,9 +192,35 @@ def test_render():
     pygame.quit()
 
 
+def test_combat():
+    print("\n=== 战斗自检 ===")
+    from main import Game
+
+    g = Game(seed=5, sandbox=True)
+    for kind, x in (("ranged", 15), ("melee", 17), ("heal", 21), ("ranged", 23)):
+        p = pieces.Piece("O", ((0, 0), (1, 0), (0, 1), (1, 1)), kind)
+        r = g.board.simulate_landing(p.cells, x, 0, kind)
+        if r["ok"] and not r.get("merge"):
+            g.board.place(p, r["x"], r["y"])
+    g.piece = None
+    g._spawn = lambda: None
+
+    for _ in range(60 * 40):
+        g.update(1 / 60)
+
+    c = g.combat
+    print(f"  40 秒后：波次 {c.wave}，状态 {c.state}，击杀 {c.kills}，金币 {g.gold}")
+    check("波次会自动开始", c.wave >= 1, f"wave={c.wave}")
+    check("塔能击杀怪物", c.kills > 0, f"kills={c.kills}")
+    check("击杀会产出金币", g.gold > C.START_GOLD, f"gold={g.gold}")
+
+    pygame.quit()
+
+
 if __name__ == "__main__":
     test_rules()
     test_render()
+    test_combat()
     print("\n=== 结论 ===")
     if FAILS:
         print("失败项：" + "、".join(FAILS))

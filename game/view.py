@@ -153,6 +153,53 @@ def draw_debris(surf, debris):
         surf.blit(rot, (d["x"] - rot.get_width() / 2, d["y"] - rot.get_height() / 2))
 
 
+def draw_beams(surf, beams):
+    """塔的攻击表现：远程是一道细线，近战是一圈闪光。"""
+    for (x1, y1, x2, y2, life, color) in beams:
+        a = max(0, min(255, int(255 * min(1.0, life / 0.12))))
+        p1 = (x1 * C.CELL, y1 * C.CELL)
+        p2 = (x2 * C.CELL, y2 * C.CELL)
+        if abs(p1[0] - p2[0]) < 1 and abs(p1[1] - p2[1]) < 1:
+            r = 10 + int(14 * (1 - min(1.0, life / 0.18)))
+            lay = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+            pygame.draw.circle(lay, (*color, a), (r, r), r, 3)
+            surf.blit(lay, (p1[0] - r, p1[1] - r))
+        else:
+            lay = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
+            pygame.draw.line(lay, (*color, a), p1, p2, 2)
+            surf.blit(lay, (0, 0))
+
+
+def draw_monsters(surf, monsters):
+    for m in monsters:
+        px, py = m.draw_pos()
+        color = C.MONSTER_COLOR[m.kind]
+        if m.hit_flash > 0:
+            color = (255, 255, 255)
+
+        if m.kind == "walk":
+            rect = pygame.Rect(0, 0, 20, 20)
+            rect.center = (px, py)
+            pygame.draw.rect(surf, color, rect, border_radius=4)
+        elif m.kind == "fly":
+            pts = [(px, py - 12), (px + 11, py), (px, py + 12), (px - 11, py)]
+            pygame.draw.polygon(surf, color, pts)
+        else:
+            pygame.draw.circle(surf, color, (int(px), int(py)), 10)
+
+        if m.enraged:
+            pygame.draw.circle(surf, C.BAD, (int(px), int(py)), 14, 2)
+
+        # 血条
+        w = 26
+        ratio = max(0.0, m.hp / m.max_hp)
+        bar = pygame.Rect(px - w / 2, py - 18, w, 4)
+        pygame.draw.rect(surf, (50, 40, 46), bar)
+        fill = bar.copy()
+        fill.width = int(w * ratio)
+        pygame.draw.rect(surf, (110, 220, 130) if ratio > 0.4 else (240, 120, 110), fill)
+
+
 def draw_structure_guides(surf, board):
     """把"重心"和"底座支撑带"画出来，让整体倾覆规则可见、可学。"""
     g = board.structure_guides()
@@ -351,6 +398,20 @@ def draw_hud(surf, state):
     # 波次
     text(surf, f"波次 {state['wave']} / {state['wave_total']}", (24, 120), 16, C.TEXT_DIM)
 
+    combat = state.get("combat")
+    if combat is not None:
+        n = len(combat.monsters) + len(combat.queue)
+        text(surf, f"剩余怪物 {n}", (24, 144), 16, C.TEXT_DIM)
+        if combat.state == "wave":
+            t = max(0.0, combat.wave_timer)
+            col = C.BAD if combat.enraged else ((250, 210, 110) if t < 10 else C.TEXT_DIM)
+            label = "狂怒！" if combat.enraged else f"本波剩余 {int(t)}s"
+            text(surf, label, (24, 168), 16, col)
+        elif combat.state == "cleared":
+            text(surf, "本波清空", (24, 168), 16, (120, 220, 150))
+        elif combat.state == "ready":
+            text(surf, f"{max(0.0, combat.gap_timer):.0f} 秒后开波", (24, 168), 16, C.TEXT_DIM)
+
     # 下一块预览
     box = pygame.Rect(C.WIDTH - 210, 24, 186, 118)
     pygame.draw.rect(surf, C.PANEL, box, border_radius=10)
@@ -389,3 +450,18 @@ def draw_hud(surf, state):
         pygame.draw.rect(surf, (60, 24, 24), ring, border_radius=8)
         pygame.draw.rect(surf, (200, 70, 70), ring, width=2, border_radius=8)
         text(surf, toast, (C.WIDTH // 2, 150), 22, (255, 140, 140), bold=True, align="center")
+
+    # 胜负
+    combat = state.get("combat")
+    if combat is not None and combat.state in ("lost", "won"):
+        mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
+        mask.fill((0, 0, 0, 150))
+        surf.blit(mask, (0, 0))
+        if combat.state == "lost":
+            big, sub, col = "基地陷落", "核心血量归零", C.BAD
+        else:
+            big, sub, col = "守住全部波次", f"共 {combat.wave} 波", (120, 230, 150)
+        text(surf, big, (C.WIDTH // 2, C.HEIGHT // 2 - 60), 44, col, bold=True, align="center")
+        text(surf, sub, (C.WIDTH // 2, C.HEIGHT // 2), 20, C.TEXT, align="center")
+        text(surf, "按 R 重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 40), 18,
+             C.TEXT_DIM, align="center")

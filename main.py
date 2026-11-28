@@ -19,6 +19,7 @@ import pygame
 from game import config as C
 from game import pieces, view
 from game.board import Board
+from game.combat import Combat
 
 
 class Game:
@@ -33,6 +34,7 @@ class Game:
 
         self.rng = random.Random(seed)
         self.board = Board()
+        self.combat = Combat(self.board, self.rng)
 
         self.gold = C.START_GOLD
         self.hp = C.CORE_MAX_HP
@@ -210,6 +212,10 @@ class Game:
     # 每帧更新
     # ==================================================================
     def update(self, dt):
+        self.combat.update(dt)
+        self.gold += self.combat.take_gold()
+        self.hp = int(self.combat.hp)
+
         if self.piece is not None:
             self.fall_timer += dt
             interval = C.SOFT_DROP_INTERVAL if self.soft_drop else C.FALL_INTERVAL
@@ -252,15 +258,18 @@ class Game:
 
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)
+        view.draw_beams(self.screen, self.combat.beams)
+        view.draw_monsters(self.screen, self.combat.monsters)
 
         view.draw_hud(self.screen, {
             "hp": self.hp,
             "gold": self.gold,
-            "wave": self.wave,
-            "wave_total": self.wave_total,
+            "wave": self.combat.wave,
+            "wave_total": C.WAVE_TOTAL,
             "next": self.next_piece,
             "toast": self.toast,
             "sandbox": self.sandbox,
+            "combat": self.combat,
         })
 
         stats = (f"已放置 {self.placed}   合体 {self.merged}   "
@@ -272,6 +281,20 @@ class Game:
     # ==================================================================
     # 主循环
     # ==================================================================
+    def reset(self):
+        self.board = Board()
+        self.combat = Combat(self.board, self.rng)
+        self.gold = C.START_GOLD
+        self.hp = C.CORE_MAX_HP
+        self.particles.clear()
+        self.floaters.clear()
+        self.debris.clear()
+        self.placed = self.shattered = self.merged = self.lost = 0
+        self.reasons.clear()
+        self.toast = None
+        self.next_piece = pieces.random_piece(self.rng)
+        self._spawn()
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -279,6 +302,10 @@ class Game:
             elif event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_ESCAPE, pygame.K_q):
                     self.running = False
+                elif event.key == pygame.K_r:
+                    self.reset()
+                elif self.combat.state in ("lost", "won"):
+                    continue
                 elif event.key == pygame.K_LEFT:
                     self.move(-1)
                 elif event.key == pygame.K_RIGHT:

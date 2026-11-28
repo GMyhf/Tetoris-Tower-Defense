@@ -17,13 +17,41 @@ CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心 2x2
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
 TOWER = {
     "ranged": {"range": 7.0, "cooldown": 1.05, "damage": 6},
-    "melee":  {"range": 2.2, "cooldown": 1.30, "damage": 15},
+    "melee":  {"range": 3.0, "cooldown": 1.30, "damage": 15},
     "heal":   {"range": 0.0, "cooldown": 3.00, "damage": -4},   # damage 为负 = 治疗核心
 }
 
 STAR_MAX = 5                 # 星级上限
 STAR_COOLDOWN_RATE = 0.85    # 每升一星，冷却 ×0.85（射速提升）
 STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
+
+# ---------------- 怪物 ----------------
+# 速度单位：格 / 秒
+MONSTER = {
+    "walk":   {"hp": 40, "speed": 2.4, "dmg": 6, "cd": 1.0, "gold": 12},
+    "fly":    {"hp": 28, "speed": 3.0, "dmg": 6, "cd": 1.0, "gold": 15},
+    "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 8},
+}
+
+MONSTER_COLOR = {
+    "walk": (196, 92, 92),
+    "fly": (168, 110, 220),
+    "ranged": (232, 150, 70),
+}
+
+# ---------------- 波次 ----------------
+WAVE_TOTAL = 15
+WAVE_BASE_COUNT = 6
+WAVE_COUNT_STEP = 3
+WAVE_HP_STEP = 0.18
+WAVE_TIME_LIMIT = 45.0
+WAVE_GAP = 4.0               # 波次间隔秒数
+SPAWN_INTERVAL = 0.9         # 同波内出怪间隔
+WAVE_GOLD_BASE = 40
+WAVE_GOLD_STEP = 10
+
+# 狂怒：超时后怪物无视地形、速度翻倍
+RAGE_SPEED_MULT = 2.0
 
 # ---------------- 规则数值 ----------------
 START_GOLD = 200             # 开局启动资金

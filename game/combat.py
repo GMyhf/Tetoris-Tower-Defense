@@ -1,0 +1,277 @@
+"""战斗系统：塔、怪物、波次。
+
+设计要点：
+  · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
+  · 怪物走格子坐标系（浮点），渲染时乘 CELL 换成像素
+  · 全部按 tick 结算，不依赖帧率
+"""
+
+import math
+import random
+
+from . import config as C
+
+
+class Monster:
+    """一只怪。坐标为格子空间（浮点），y=19 是地面之上那一行。"""
+
+    __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
+                 "attack_timer", "enraged", "alive", "hit_flash")
+
+    def __init__(self, kind, x, y, hp_mult=1.0):
+        st = C.MONSTER[kind]
+        self.kind = kind
+        self.x = x
+        self.y = y
+        self.hp = st["hp"] * hp_mult
+        self.max_hp = self.hp
+        self.speed = st["speed"]
+        self.dmg = st["dmg"]
+        self.cd = st["cd"]
+        self.attack_timer = 0.0
+        self.enraged = False
+        self.alive = True
+        self.hit_flash = 0.0
+
+    def draw_pos(self):
+        return self.x * C.CELL + C.CELL / 2, self.y * C.CELL + C.CELL / 2
+
+
+class Combat:
+    def __init__(self, board, rng=None):
+        self.board = board
+        self.rng = rng or random.Random()
+
+        self.monsters = []
+        self.beams = []          # (x1, y1, x2, y2, life, color)
+
+        self.wave = 0
+        self.state = "ready"     # ready / wave / cleared / won / lost
+        self.queue = []          # 本波还没出场的怪物类型
+        self.spawn_timer = 0.0
+        self.wave_timer = 0.0
+        self.gap_timer = 1.5
+        self.enraged = False
+
+        self.hp = C.CORE_MAX_HP
+        self.gold_banked = 0     # 待结算给玩家的金币
+        self.kills = 0
+
+        for info in self.board.blocks.values():
+            info.setdefault("cd", 0.0)
+
+    # ------------------------------------------------------------------
+    # 塔
+    # ------------------------------------------------------------------
+    def _tower_stats(self, info):
+        st = C.TOWER[info["kind"]]
+        star = info.get("star", 1)
+        cd = st["cooldown"] * (C.STAR_COOLDOWN_RATE ** (star - 1))
+        dmg = st["damage"] * (C.STAR_DAMAGE_RATE ** (star - 1))
+        return st["range"], cd, dmg
+
+    def _pick_target(self, cx, cy, rng_range):
+        best = None
+        best_d = rng_range
+        for m in self.monsters:
+            if not m.alive:
+                continue
+            d = math.hypot(m.x - cx, m.y - cy)
+            if d <= best_d:
+                best_d = d
+                best = m
+        return best
+
+    def _tick_towers(self, dt):
+        for (x, y), info in list(self.board.blocks.items()):
+            info["cd"] = info.get("cd", 0.0) - dt
+            if info["cd"] > 0:
+                continue
+
+            reach, cd, dmg = self._tower_stats(info)
+            cx, cy = x + 0.5, y + 0.5
+
+            if info["kind"] == "heal":
+                if self.hp < C.CORE_MAX_HP:
+                    self.hp = min(C.CORE_MAX_HP, self.hp - dmg)
+                    info["cd"] = cd
+                    self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
+                continue
+
+            if info["kind"] == "ranged":
+                t = self._pick_target(cx, cy, reach)
+                if t is None:
+                    continue
+                t.hp -= dmg
+                t.hit_flash = 0.12
+                self.beams.append((cx, cy, t.x, t.y, 0.09, (150, 210, 255)))
+                info["cd"] = cd
+            else:  # melee：范围
+                hit_any = False
+                for m in self.monsters:
+                    if not m.alive:
+                        continue
+                    if math.hypot(m.x - cx, m.y - cy) <= reach:
+                        m.hp -= dmg
+                        m.hit_flash = 0.12
+                        hit_any = True
+                if hit_any:
+                    self.beams.append((cx, cy, cx, cy, 0.18, (255, 140, 140)))
+                    info["cd"] = cd
+        self._collect_dead()
+
+    # ------------------------------------------------------------------
+    # 怪物
+    # ------------------------------------------------------------------
+    def _core_x_range(self):
+        return (C.CORE_X + 0.5, C.CORE_X + C.CORE_W - 0.5)
+
+    def _blocked(self, x):
+        """地面怪前方那一格有没有方块（y = 19 行）。"""
+        cell_x = int(math.floor(x))
+        return (cell_x, 19) in self.board.blocks
+
+    def _tick_monsters(self, dt):
+        lo, hi = self._core_x_range()
+        center = (lo + hi) / 2.0
+
+        for m in self.monsters:
+            if not m.alive:
+                continue
+            if m.hit_flash > 0:
+                m.hit_flash -= dt
+
+            st = C.MONSTER[m.kind]
+            speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0)
+
+            if m.kind == "fly":
+                tx, ty = center, 18.2
+                dx, dy = tx - m.x, ty - m.y
+                d = math.hypot(dx, dy)
+                if d > 0.4:
+                    m.x += dx / d * speed * dt
+                    m.y += dy / d * speed * dt
+                else:
+                    self._hit_core(m, dt)
+                continue
+
+            # 地面 / 远程都是沿 y=19 走
+            if m.kind == "ranged":
+                standoff = st["standoff"]
+                if abs(m.x - center) <= standoff:
+                    self._hit_core(m, dt)
+                    continue
+
+            direction = 1.0 if m.x < center else -1.0
+            stop_x = lo - 0.5 if direction > 0 else hi + 0.5
+
+            if not m.enraged and self._blocked(m.x + direction * 0.6):
+                continue                                  # 被墙拦住，原地挨打
+
+            m.x += direction * speed * dt
+            if direction > 0 and m.x >= stop_x:
+                m.x = stop_x
+                self._hit_core(m, dt)
+            elif direction < 0 and m.x <= stop_x:
+                m.x = stop_x
+                self._hit_core(m, dt)
+
+    def _hit_core(self, m, dt):
+        m.attack_timer -= dt
+        if m.attack_timer <= 0:
+            m.attack_timer = m.cd
+            self.hp = max(0, self.hp - m.dmg)
+            if self.hp <= 0:
+                self.state = "lost"
+
+    def _collect_dead(self):
+        alive = []
+        for m in self.monsters:
+            if m.hp <= 0:
+                m.alive = False
+                self.kills += 1
+                self.gold_banked += C.MONSTER[m.kind]["gold"]
+            elif m.alive:
+                alive.append(m)
+        self.monsters = alive
+
+    # ------------------------------------------------------------------
+    # 波次
+    # ------------------------------------------------------------------
+    def _wave_composition(self, wave):
+        st = C.MONSTER
+        n = C.WAVE_BASE_COUNT + C.WAVE_COUNT_STEP * (wave - 1)
+        pool = ["walk"]
+        if wave >= 4:
+            pool.append("ranged")
+        if wave >= 7:
+            pool.append("fly")
+        return [self.rng.choice(pool) for _ in range(n)]
+
+    def _hp_mult(self, wave):
+        return 1.0 + C.WAVE_HP_STEP * (wave - 1)
+
+    def _spawn(self, kind):
+        if kind == "fly":
+            x = self.rng.uniform(C.CORE_X - 6, C.CORE_X + 6)
+            self.monsters.append(Monster(kind, x, -0.5, self._hp_mult(self.wave)))
+            return
+        side = self.rng.choice([-1, 1])
+        x = -1.5 if side < 0 else C.COLS + 0.5
+        self.monsters.append(Monster(kind, x, 19.0, self._hp_mult(self.wave)))
+
+    def _tick_waves(self, dt):
+        if self.state in ("lost", "won"):
+            return
+
+        if self.state in ("ready", "cleared"):
+            self.gap_timer -= dt
+            if self.gap_timer <= 0:
+                if self.wave >= C.WAVE_TOTAL:
+                    self.state = "won"
+                    return
+                self.wave += 1
+                self.queue = self._wave_composition(self.wave)
+                self.spawn_timer = 0.0
+                self.wave_timer = C.WAVE_TIME_LIMIT
+                self.enraged = False
+                self.state = "wave"
+            return
+
+        # state == "wave"
+        self.wave_timer -= dt
+        if self.wave_timer <= 0 and not self.enraged:
+            self.enraged = True
+            for m in self.monsters:
+                m.enraged = True
+
+        if self.queue:
+            self.spawn_timer -= dt
+            if self.spawn_timer <= 0:
+                self.spawn_timer = C.SPAWN_INTERVAL
+                self._spawn(self.queue.pop())
+
+        if not self.queue and not self.monsters:
+            self.gold_banked += C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave
+            self.state = "cleared"
+            self.gap_timer = C.WAVE_GAP
+
+    # ------------------------------------------------------------------
+    def update(self, dt):
+        self._tick_towers(dt)
+        self._tick_monsters(dt)
+        self._collect_dead()
+        self._tick_waves(dt)
+
+        alive = []
+        for b in self.beams:
+            nb = (b[0], b[1], b[2], b[3], b[4] - dt, b[5])
+            if nb[4] > 0:
+                alive.append(nb)
+        self.beams = alive
+
+    # 结算金币
+    def take_gold(self):
+        g = self.gold_banked
+        self.gold_banked = 0
+        return g
