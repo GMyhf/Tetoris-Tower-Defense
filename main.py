@@ -142,7 +142,7 @@ class Game:
 
         for (x, y) in cells:
             info = self.board.blocks.pop((x, y), None)
-            kind = info["kind"] if info else "ranged"
+            kind = info["kind"] if info else "rifle"
             px = (x + 0.5) * C.CELL
             py = (y + 0.5) * C.CELL
             # 朝远离重心的方向甩出去，看起来才像塌而不是垂直掉

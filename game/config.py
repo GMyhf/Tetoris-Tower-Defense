@@ -15,10 +15,12 @@ CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心 2x2
 
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
+# 四种塔，全部是"远程类"（近战范围塔太鸡肋，已移除）
 TOWER = {
-    "ranged": {"range": 7.0, "cooldown": 1.05, "damage": 6},
-    "melee":  {"range": 3.0, "cooldown": 1.30, "damage": 15},
-    "heal":   {"range": 0.0, "cooldown": 3.00, "damage": -4},   # damage 为负 = 治疗核心
+    "rifle":   {"range": 6.5,  "cooldown": 0.70, "damage": 5},            # 步枪：稳定单体
+    "sniper":  {"range": 12.0, "cooldown": 2.40, "damage": 26},           # 狙击：超远、高伤、慢
+    "shotgun": {"range": 4.0,  "cooldown": 1.30, "damage": 5, "targets": 3},  # 霰弹：近距多目标
+    "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},           # 治疗：回核心血
 }
 
 STAR_MAX = 5                 # 星级上限
@@ -58,9 +60,9 @@ START_GOLD = 200             # 开局启动资金
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
-COST = {"ranged": 60, "melee": 90, "heal": 50}
+COST = {"rifle": 55, "sniper": 90, "shotgun": 70, "heal": 50}
 
-KIND_NAME = {"ranged": "远程", "melee": "近战", "heal": "治疗"}
+KIND_NAME = {"rifle": "步枪", "sniper": "狙击", "shotgun": "霰弹", "heal": "治疗"}
 
 # 下落速度（秒 / 格）
 FALL_INTERVAL = 0.42
@@ -89,9 +91,10 @@ FOUNDATION_EDGE = (146, 128, 106)
 HOLE = (10, 11, 16)
 
 KIND_COLOR = {
-    "ranged": (72, 148, 255),
-    "melee": (232, 88, 88),
-    "heal": (86, 200, 128),
+    "rifle": (72, 148, 255),      # 蓝
+    "sniper": (158, 120, 255),    # 紫
+    "shotgun": (248, 168, 68),    # 琥珀
+    "heal": (86, 200, 128),       # 绿
 }
 
 CORE_COLOR = (240, 200, 90)

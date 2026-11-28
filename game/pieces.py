@@ -17,7 +17,7 @@ BASE = {
     "L": [(2, 0), (0, 1), (1, 1), (2, 1)],
 }
 
-KINDS = ("ranged", "melee", "heal")
+KINDS = ("rifle", "sniper", "shotgun", "heal")
 
 
 def _rot90(cells):

@@ -114,30 +114,117 @@ def draw_ground(surf, board):
     pygame.draw.rect(surf, C.GROUND_DARK, under)
 
 
-def _cell_unit(surf, rect, kind, star):
-    """每个格子里画一个独立单位的小图标 —— 一格就是一个塔。"""
-    cx, cy = rect.center
-    ink = (250, 252, 255)
-    if kind == "ranged":
-        pygame.draw.polygon(surf, ink, [(cx - 5, cy - 5), (cx + 6, cy), (cx - 5, cy + 5)])
-    elif kind == "melee":
-        pygame.draw.circle(surf, ink, (cx, cy), 5, 2)
-    else:
-        pygame.draw.line(surf, ink, (cx - 5, cy), (cx + 5, cy), 2)
-        pygame.draw.line(surf, ink, (cx, cy - 5), (cx, cy + 5), 2)
+# ----------------------------------------------------------------------
+# 像素小人
+# ----------------------------------------------------------------------
+# 每个格子里的单位用 10x10 的像素画，放大 3 倍塞进 32px 的格子里。
+# 用字符画定义，方便直接改图：一个字符 = 一个像素。
+_SPRITES = {
+    "rifle": [
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bbbb#g",
+        ".#bbbb#.",
+        ".#b..b#.",
+        ".##..##.",
+    ],
+    "sniper": [
+        "......#.",
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bbbb#g",
+        ".#bbbb#g",
+        ".##..##.",
+    ],
+    "shotgun": [
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####gg",
+        ".#bbbb#.",
+        ".#bbbb#g",
+        ".#b..b#.",
+        ".##..##.",
+    ],
+    "heal": [
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bwwb#.",
+        ".#wwww#.",
+        ".#bwwb#.",
+        ".##..##.",
+    ],
+}
+
+# 固定颜色
+_UNIT_PALETTE = {
+    "#": (14, 16, 24),      # 描边
+    "s": (244, 208, 168),   # 皮肤
+    "e": (24, 26, 36),      # 眼睛
+    "b": (58, 64, 86),      # 制服
+    "w": (250, 252, 255),   # 白（治疗十字）
+    "g": (206, 212, 224),   # 枪械
+}
+
+_SPRITE_SCALE = 3
+_sprite_cache = {}
+
+
+def _unit_sprite(kind, flip=False):
+    """把字符画烘成一张放大的像素图（带缓存）。"""
+    key = (kind, flip)
+    if key in _sprite_cache:
+        return _sprite_cache[key]
+
+    rows = _SPRITES[kind]
+    h, w = len(rows), len(rows[0])
+    small = pygame.Surface((w, h), pygame.SRCALPHA)
+    helmet = C.KIND_COLOR[kind]
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            col = helmet if ch == "h" else _UNIT_PALETTE.get(ch)
+            if col:
+                small.set_at((x, y), col)
+
+    big = pygame.transform.scale(small, (w * _SPRITE_SCALE, h * _SPRITE_SCALE))
+    if flip:
+        big = pygame.transform.flip(big, True, False)
+    _sprite_cache[key] = big
+    return big
+
+
+def _cell_unit(surf, rect, kind, star, flip=False):
+    """每个格子里画一个像素小人 —— 一格就是一个塔。"""
+    img = _unit_sprite(kind, flip)
+    surf.blit(img, (rect.centerx - img.get_width() // 2,
+                    rect.centery - img.get_height() // 2 + 1))
 
     if star > 1:
-        img = get_font(12, True).render(str(star), True, (255, 232, 120))
-        surf.blit(img, (rect.right - img.get_width() - 3,
-                        rect.bottom - img.get_height() - 1))
+        label = get_font(12, True).render(str(star), True, (255, 232, 120))
+        chip = pygame.Rect(rect.right - label.get_width() - 5, rect.bottom - label.get_height() - 2,
+                           label.get_width() + 4, label.get_height() + 1)
+        layer = pygame.Surface(chip.size, pygame.SRCALPHA)
+        layer.fill((20, 16, 8, 215))
+        surf.blit(layer, chip.topleft)
+        surf.blit(label, (chip.x + 2, chip.y))
 
 
 def draw_blocks(surf, board):
+    mid = C.CORE_X + C.CORE_W / 2
     for (x, y), info in board.blocks.items():
         color = C.KIND_COLOR[info["kind"]]
         rect = cell_rect(x, y)
         _block_face(surf, rect, color)
-        _cell_unit(surf, rect, info["kind"], info.get("star", 1))
+        _cell_unit(surf, rect, info["kind"], info.get("star", 1),
+                   flip=(x + 0.5) < mid)
 
 
 def draw_debris(surf, debris):
@@ -254,10 +341,12 @@ def draw_core(surf, board, hp_ratio=1.0):
 # 正在下落的方块 + 落点预览
 # ----------------------------------------------------------------------
 def draw_piece(surf, piece):
+    mid = C.CORE_X + C.CORE_W / 2
     color = C.KIND_COLOR[piece.kind]
     for (x, y) in piece.pts():
         rect = cell_rect(x, y)
         _block_face(surf, rect, color)
+        _cell_unit(surf, rect, piece.kind, 1, flip=(x + 0.5) < mid)
         pygame.draw.rect(surf, (255, 255, 255), rect, width=1, border_radius=4)
 
 

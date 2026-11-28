@@ -70,17 +70,17 @@ class Combat:
         dmg = st["damage"] * (C.STAR_DAMAGE_RATE ** (star - 1))
         return st["range"], cd, dmg
 
-    def _pick_target(self, cx, cy, rng_range):
-        best = None
-        best_d = rng_range
+    def _targets_in_range(self, cx, cy, reach, limit=1):
+        """范围内最近的若干个怪。霰弹塔一次能打好几个。"""
+        cand = []
         for m in self.monsters:
             if not m.alive:
                 continue
             d = math.hypot(m.x - cx, m.y - cy)
-            if d <= best_d:
-                best_d = d
-                best = m
-        return best
+            if d <= reach:
+                cand.append((d, m))
+        cand.sort(key=lambda t: t[0])
+        return [m for _, m in cand[:limit]]
 
     def _tick_towers(self, dt):
         for (x, y), info in list(self.board.blocks.items()):
@@ -88,6 +88,7 @@ class Combat:
             if info["cd"] > 0:
                 continue
 
+            st = C.TOWER[info["kind"]]
             reach, cd, dmg = self._tower_stats(info)
             cx, cy = x + 0.5, y + 0.5
 
@@ -98,26 +99,23 @@ class Combat:
                     self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
                 continue
 
-            if info["kind"] == "ranged":
-                t = self._pick_target(cx, cy, reach)
-                if t is None:
-                    continue
+            targets = self._targets_in_range(cx, cy, reach, st.get("targets", 1))
+            if not targets:
+                continue
+
+            for t in targets:
                 t.hp -= dmg
                 t.hit_flash = 0.12
-                self.beams.append((cx, cy, t.x, t.y, 0.09, (150, 210, 255)))
-                info["cd"] = cd
-            else:  # melee：范围
-                hit_any = False
-                for m in self.monsters:
-                    if not m.alive:
-                        continue
-                    if math.hypot(m.x - cx, m.y - cy) <= reach:
-                        m.hp -= dmg
-                        m.hit_flash = 0.12
-                        hit_any = True
-                if hit_any:
-                    self.beams.append((cx, cy, cx, cy, 0.18, (255, 140, 140)))
-                    info["cd"] = cd
+
+            if info["kind"] == "sniper":
+                color, life = (236, 214, 255), 0.16
+            elif info["kind"] == "shotgun":
+                color, life = (255, 196, 110), 0.10
+            else:
+                color, life = (150, 210, 255), 0.09
+            for t in targets:
+                self.beams.append((cx, cy, t.x, t.y, life, color))
+            info["cd"] = cd
         self._collect_dead()
 
     # ------------------------------------------------------------------

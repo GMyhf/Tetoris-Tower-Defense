@@ -1,4 +1,4 @@
-"""无窗口自检：验证规则逻辑 + 生成截图。
+﻿"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -37,7 +37,7 @@ def check(name, cond, detail=""):
 
 def solid_column(board, x, top_y, bottom_y):
     for y in range(top_y, bottom_y + 1):
-        board.blocks[(x, y)] = {"kind": "ranged", "center": (x + 0.5, y + 0.5)}
+        board.blocks[(x, y)] = {"kind": "rifle", "center": (x + 0.5, y + 0.5)}
 
 
 def test_rules():
@@ -50,14 +50,14 @@ def test_rules():
 
     # 2. 横 I 只有最左一格有支撑 → 重心偏出，判定倾倒
     b = Board()
-    b.blocks[(16, 14)] = {"kind": "ranged", "center": (16.5, 14.5)}
+    b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
     check("单点支撑的横 I 判定为倾倒", (not ok) and reason == "倾倒", f"reason={reason}")
 
     # 3. 同样的横 I 架在两端柱子上 → 跨洞架桥，稳定
     b = Board()
-    b.blocks[(16, 14)] = {"kind": "ranged", "center": (16.5, 14.5)}
-    b.blocks[(19, 14)] = {"kind": "ranged", "center": (19.5, 14.5)}
+    b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
+    b.blocks[(19, 14)] = {"kind": "rifle", "center": (19.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
     check("跨空架桥判定为稳定", ok, f"reason={reason}")
 
@@ -82,14 +82,14 @@ def test_rules():
 
     # 7. 重心的镜像情形：只有右侧有支撑，重心偏左出界 → 倾倒
     b = Board()
-    b.blocks[(18, 14)] = {"kind": "ranged", "center": (18.5, 14.5)}
+    b.blocks[(18, 14)] = {"kind": "rifle", "center": (18.5, 14.5)}
     check("重心偏出支撑区间左侧判定为倾倒",
           not b.is_stable([(16, 13), (17, 13), (18, 13)]))
 
     # 8. 逐层受力：每一块单独看都稳，但整体歪到一边 → 托不住，塌
     b = Board()
     for c in ((20, 19), (20, 18), (21, 18)):
-        b.blocks[c] = {"kind": "ranged", "star": 1}
+        b.blocks[c] = {"kind": "rifle", "star": 1}
     arm = [(21, 17), (22, 17), (23, 17), (24, 17), (25, 17)]
     plan = b.collapse_plan(arm)
     check("单块都稳但整体歪到一边 → 判定坍塌", bool(plan), f"plan={len(plan)}格")
@@ -97,8 +97,8 @@ def test_rules():
     # 9. 同样的悬臂，下面一层也铺满 → 有支撑，不塌
     b = Board()
     for x in range(20, 26):
-        b.blocks[(x, 19)] = {"kind": "ranged", "star": 1}
-        b.blocks[(x, 18)] = {"kind": "ranged", "star": 1}
+        b.blocks[(x, 19)] = {"kind": "rifle", "star": 1}
+        b.blocks[(x, 18)] = {"kind": "rifle", "star": 1}
     plan = b.collapse_plan(arm)
     check("下面有整层支撑时同样的悬臂不会塌", not plan, f"plan={plan}")
 
@@ -118,10 +118,10 @@ def test_rules():
     # 12. 合体：同类型 + 同形状 + 同朝向，完全叠合 → 下方整组格子升星
     b = Board()
     o = ((0, 0), (1, 0), (0, 1), (1, 1))
-    r1 = b.simulate_landing(o, 22, 0, "ranged")
+    r1 = b.simulate_landing(o, 22, 0, "rifle")
     check("O 块正常落地（不应误判合体）", r1["ok"] and not r1.get("merge"), f"res={r1}")
-    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
-    r2 = b.simulate_landing(o, 22, 0, "ranged")
+    b.place(pieces.Piece("O", o, "rifle"), r1["x"], r1["y"])
+    r2 = b.simulate_landing(o, 22, 0, "rifle")
     check("同类型同形状叠在上面会触发合体", bool(r2.get("merge")), f"res={r2}")
     if r2.get("merge"):
         b.upgrade(r2["merge"])
@@ -130,36 +130,36 @@ def test_rules():
 
     # 13. 形状不同的方块叠上去不该合体
     b = Board()
-    r1 = b.simulate_landing(o, 22, 0, "ranged")
-    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
-    r3 = b.simulate_landing(((0, 0), (0, 1), (0, 2), (0, 3)), 22, 0, "ranged")
+    r1 = b.simulate_landing(o, 22, 0, "rifle")
+    b.place(pieces.Piece("O", o, "rifle"), r1["x"], r1["y"])
+    r3 = b.simulate_landing(((0, 0), (0, 1), (0, 2), (0, 3)), 22, 0, "rifle")
     check("形状不同的方块不会合体", not r3.get("merge"), f"res={r3}")
 
     # 13b. 形状相同但类型不同（治疗叠远程）也不该合体
     b = Board()
-    r1 = b.simulate_landing(o, 22, 0, "ranged")
-    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
+    r1 = b.simulate_landing(o, 22, 0, "rifle")
+    b.place(pieces.Piece("O", o, "rifle"), r1["x"], r1["y"])
     r4 = b.simulate_landing(o, 22, 0, "heal")
     check("类型不同的方块不会合体", not r4.get("merge"), f"res={r4}")
 
     # 13c. 几块拼出来的"形似轮廓"不算合体（两根 I 拼出 2x2 凹口）
     b = Board()
     for x in (20, 21, 22, 23):
-        b.blocks[(x, 17)] = {"kind": "ranged", "star": 1, "pid": 0}
-        b.blocks[(x, 18)] = {"kind": "ranged", "star": 1, "pid": 1}
-    r5 = b.simulate_landing(o, 20, 0, "ranged")
+        b.blocks[(x, 17)] = {"kind": "rifle", "star": 1, "pid": 0}
+        b.blocks[(x, 18)] = {"kind": "rifle", "star": 1, "pid": 1}
+    r5 = b.simulate_landing(o, 20, 0, "rifle")
     check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
 
     # 15. 落位不会自己横移：任何情况下 x 都必须等于玩家选的列
     b = Board()
     for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
         for y in range(19, 19 - ((x - C.BUILD_X0) % 3 + 1), -1):
-            b.blocks[(x, y)] = {"kind": "ranged", "star": 1, "pid": x}
+            b.blocks[(x, y)] = {"kind": "rifle", "star": 1, "pid": x}
     moved = []
     for name, variants in pieces.VARIANTS.items():
         for cells in variants:
             for ax in range(C.BUILD_X0, C.BUILD_X1 + 1):
-                r = b.simulate_landing(cells, ax, 0, "ranged")
+                r = b.simulate_landing(cells, ax, 0, "rifle")
                 if r["x"] != ax:
                     moved.append((name, ax, r["x"]))
     check("落位不会自动横移", not moved, f"{len(moved)} 例")
@@ -190,7 +190,7 @@ def test_render():
 
     # 第二张：站不住的落位预览（红叉标出悬空的格子）
     game.board = Board()
-    game.piece = pieces.Piece("L", ((0, 0), (0, 1), (0, 2), (1, 1)), "melee", 18, 8)
+    game.piece = pieces.Piece("L", ((0, 0), (0, 1), (0, 2), (1, 1)), "shotgun", 18, 8)
     game.draw()
     p2 = os.path.join(OUT_DIR, "shot_2_preview.png")
     pygame.image.save(game.screen, p2)
@@ -208,7 +208,7 @@ def test_combat():
     from main import Game
 
     g = Game(seed=5, sandbox=True)
-    for kind, x in (("ranged", 15), ("melee", 17), ("heal", 21), ("ranged", 23)):
+    for kind, x in (("rifle", 15), ("shotgun", 17), ("heal", 21), ("sniper", 23)):
         p = pieces.Piece("O", ((0, 0), (1, 0), (0, 1), (1, 1)), kind)
         r = g.board.simulate_landing(p.cells, x, 0, kind)
         if r["ok"] and not r.get("merge"):
