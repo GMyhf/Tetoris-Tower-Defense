@@ -4,6 +4,7 @@
 后面接怪物、塔的攻击时不会互相污染。
 """
 
+import math
 import os
 
 import pygame
@@ -381,34 +382,130 @@ def draw_beams(surf, beams):
             surf.blit(lay, (0, 0))
 
 
-def draw_monsters(surf, monsters):
+# 怪物像素图：'b' 身体色、'd' 暗部、'e' 眼睛、'#' 描边
+_MONSTER_SPRITES = {
+    "walk": [
+        "..####..",
+        ".#bbbb#.",
+        ".#bebeb#",
+        ".#bbbb#.",
+        "..####..",
+        ".#bbbb#.",
+        ".#b..b#.",
+        ".##..##.",
+    ],
+    "fly": [
+        "#......#",
+        "##....##",
+        "#bb##bb#",
+        ".#bbbb#.",
+        "..####..",
+        "..#..#..",
+        "...#....",
+        "........",
+    ],
+    "ranged": [
+        "..####..",
+        ".#bbbb#.",
+        ".#bebeb#",
+        "..####..",
+        ".#bbbb#g",
+        ".#bbbb#.",
+        ".#b..b#.",
+        ".##..##.",
+    ],
+    "boss": [
+        "#..##..#",
+        "##.##.##",
+        "..####..",
+        ".#bbbb#.",
+        ".#bebeb#",
+        ".#bbbb#.",
+        ".#bbbb#.",
+        ".##..##.",
+    ],
+}
+
+_MONSTER_SCALE = {"walk": 3, "fly": 3, "ranged": 3, "boss": 8}
+_monster_cache = {}
+
+
+def _monster_sprite(kind, flash=False):
+    key = (kind, flash)
+    if key in _monster_cache:
+        return _monster_cache[key]
+
+    rows = _MONSTER_SPRITES[kind]
+    h, w = len(rows), len(rows[0])
+    body = C.MONSTER_COLOR[kind]
+    if flash:
+        # 中弹时只是提亮，不能整只变白（Boss 会被打成白色剪影）
+        body = tuple(min(255, int(c + 85)) for c in body)
+    palette = {
+        "#": (18, 14, 18),
+        "b": body,
+        "d": tuple(int(c * 0.6) for c in body),
+        "e": (255, 226, 120),
+        "g": (210, 216, 228),
+    }
+    small = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            col = palette.get(ch)
+            if col:
+                small.set_at((x, y), col)
+
+    s = _MONSTER_SCALE[kind]
+    big = pygame.transform.scale(small, (w * s, h * s))
+    _monster_cache[key] = big
+    return big
+
+
+def draw_monsters(surf, monsters, t=0.0):
     for m in monsters:
         px, py = m.draw_pos()
-        color = C.MONSTER_COLOR[m.kind]
-        if m.hit_flash > 0:
-            color = (255, 255, 255)
+        img = _monster_sprite(m.kind, flash=m.hit_flash > 0)
+        surf.blit(img, (px - img.get_width() / 2, py - img.get_height() / 2))
 
-        if m.kind == "walk":
-            rect = pygame.Rect(0, 0, 20, 20)
-            rect.center = (px, py)
-            pygame.draw.rect(surf, color, rect, border_radius=4)
-        elif m.kind == "fly":
-            pts = [(px, py - 12), (px + 11, py), (px, py + 12), (px - 11, py)]
-            pygame.draw.polygon(surf, color, pts)
-        else:
-            pygame.draw.circle(surf, color, (int(px), int(py)), 10)
-
-        if m.enraged:
-            pygame.draw.circle(surf, C.BAD, (int(px), int(py)), 14, 2)
+        if m.kind == "boss":
+            # Boss：红色描边 + 呼吸感的警示圈
+            box = pygame.Rect(px - img.get_width() / 2, py - img.get_height() / 2,
+                              img.get_width(), img.get_height())
+            pygame.draw.rect(surf, (255, 60, 60), box.inflate(6, 6), 3, border_radius=8)
+            pulse = 1.0 + 0.12 * math.sin(t * 6.0)
+            glow = box.inflate(int(18 * pulse), int(18 * pulse))
+            pygame.draw.rect(surf, (255, 90, 90), glow, 1, border_radius=12)
+        elif m.enraged:
+            pygame.draw.circle(surf, C.BAD, (int(px), int(py)), 16, 2)
 
         # 血条
-        w = 26
+        w = 64 if m.kind == "boss" else 26
         ratio = max(0.0, m.hp / m.max_hp)
-        bar = pygame.Rect(px - w / 2, py - 18, w, 4)
+        bar = pygame.Rect(px - w / 2, py - img.get_height() / 2 - 10, w, 5 if m.kind == "boss" else 4)
         pygame.draw.rect(surf, (50, 40, 46), bar)
         fill = bar.copy()
         fill.width = int(w * ratio)
         pygame.draw.rect(surf, (110, 220, 130) if ratio > 0.4 else (240, 120, 110), fill)
+
+
+def draw_boss_warning(surf, t):
+    """Boss 波之前的预警横幅。"""
+    w = C.WIDTH - 260          # 不遮住右边的商店
+    band = pygame.Rect(0, 210, w, 120)
+    lay = pygame.Surface(band.size, pygame.SRCALPHA)
+    lay.fill((60, 6, 6, 190))
+    surf.blit(lay, band.topleft)
+    pygame.draw.line(surf, (255, 70, 70), (0, band.top), (w, band.top), 3)
+    pygame.draw.line(surf, (255, 70, 70), (0, band.bottom), (w, band.bottom), 3)
+
+    pulse = 0.5 + 0.5 * math.sin(t * 8.0)
+    col = (255, int(70 + 120 * pulse), int(70 + 60 * pulse))
+    cx = w // 2
+    text(surf, "WARNING!", (cx, band.y + 16), 30, col, bold=True, align="center")
+    text(surf, "BOSS  FIGHT", (cx, band.y + 56), 46, (255, 240, 240),
+         bold=True, align="center")
 
 
 def draw_choices(surf, choices, cursor, gold, sandbox):

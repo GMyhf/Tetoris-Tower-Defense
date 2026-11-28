@@ -34,21 +34,27 @@ MONSTER = {
     "walk":   {"hp": 40, "speed": 2.4, "dmg": 6, "cd": 1.0, "gold": 12},
     "fly":    {"hp": 28, "speed": 3.0, "dmg": 6, "cd": 1.0, "gold": 15},
     "ranged": {"hp": 34, "speed": 2.0, "dmg": 5, "cd": 1.6, "gold": 15, "standoff": 8},
+    # Boss：又大又慢又肉，一格挡住它根本不够看
+    "boss":   {"hp": 620, "speed": 0.85, "dmg": 22, "cd": 1.1, "gold": 260, "size": 2},
 }
 
 MONSTER_COLOR = {
     "walk": (196, 92, 92),
     "fly": (168, 110, 220),
     "ranged": (232, 150, 70),
+    "boss": (226, 66, 66),
 }
 
 # ---------------- 波次 ----------------
-WAVE_TOTAL = 15
+WAVE_TOTAL = 20
+BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
+BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
 WAVE_BASE_COUNT = 6
 WAVE_COUNT_STEP = 3
 WAVE_HP_STEP = 0.18
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 4.0               # 波次间隔秒数
+BOSS_WARNING_TIME = 6.0      # Boss 波之前的预警时长
 SPAWN_INTERVAL = 0.9         # 同波内出怪间隔
 WAVE_GOLD_BASE = 40
 WAVE_GOLD_STEP = 10

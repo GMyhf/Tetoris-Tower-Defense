@@ -16,7 +16,7 @@ class Monster:
     """一只怪。坐标为格子空间（浮点），y=19 是地面之上那一行。"""
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
-                 "attack_timer", "enraged", "alive", "hit_flash")
+                 "attack_timer", "enraged", "alive", "hit_flash", "size")
 
     def __init__(self, kind, x, y, hp_mult=1.0):
         st = C.MONSTER[kind]
@@ -28,6 +28,7 @@ class Monster:
         self.speed = st["speed"]
         self.dmg = st["dmg"]
         self.cd = st["cd"]
+        self.size = st.get("size", 1)      # 占几格宽（Boss 是 2）
         self.attack_timer = 0.0
         self.enraged = False
         self.alive = True
@@ -161,7 +162,8 @@ class Combat:
                     continue
 
             direction = 1.0 if m.x < center else -1.0
-            stop_x = lo - 0.5 if direction > 0 else hi + 0.5
+            half = m.size / 2.0
+            stop_x = (lo - half) if direction > 0 else (hi + half)
 
             if not m.enraged and self._blocked(m.x + direction * 0.6):
                 continue                                  # 被墙拦住，原地挨打
@@ -197,13 +199,17 @@ class Combat:
     # 波次
     # ------------------------------------------------------------------
     def _wave_composition(self, wave):
-        st = C.MONSTER
-        n = C.WAVE_BASE_COUNT + C.WAVE_COUNT_STEP * (wave - 1)
+        if wave in C.BOSS_WAVES:
+            escorts = ["walk"] * C.BOSS_ESCORTS
+            if wave >= 7:
+                escorts[-2:] = ["fly", "ranged"]
+            return ["boss"] + escorts
         pool = ["walk"]
         if wave >= 4:
             pool.append("ranged")
         if wave >= 7:
             pool.append("fly")
+        n = C.WAVE_BASE_COUNT + C.WAVE_COUNT_STEP * (wave - 1)
         return [self.rng.choice(pool) for _ in range(n)]
 
     def _hp_mult(self, wave):
@@ -215,7 +221,10 @@ class Combat:
             self.monsters.append(Monster(kind, x, -0.5, self._hp_mult(self.wave)))
             return
         side = self.rng.choice([-1, 1])
-        x = -1.5 if side < 0 else C.COLS + 0.5
+        if kind == "boss":
+            x = -2.5 if side < 0 else C.COLS + 1.5
+        else:
+            x = -1.5 if side < 0 else C.COLS + 0.5
         self.monsters.append(Monster(kind, x, 19.0, self._hp_mult(self.wave)))
 
     def _tick_waves(self, dt):
@@ -252,7 +261,20 @@ class Combat:
         if not self.queue and not self.monsters:
             self.gold_banked += C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave
             self.state = "cleared"
-            self.gap_timer = C.WAVE_GAP
+            nxt = self.wave + 1
+            # Boss 波之前多给一点准备时间，配合预警横幅
+            self.gap_timer = (C.BOSS_WARNING_TIME if nxt in C.BOSS_WAVES
+                              else C.WAVE_GAP)
+
+    @property
+    def boss_warning(self):
+        """Boss 波要来（或刚开打）时返回 True，用来显示 WARNING 横幅。"""
+        if self.state in ("cleared", "ready"):
+            return (self.wave + 1) in C.BOSS_WAVES
+        if self.state == "wave":
+            return (self.wave in C.BOSS_WAVES
+                    and self.wave_timer > C.WAVE_TIME_LIMIT - 2.5)
+        return False
 
     # ------------------------------------------------------------------
     def update(self, dt):

@@ -62,6 +62,7 @@ class Game:
 
         self.running = True
         self.rot_flash = 0.0
+        self.time = 0.0
         self.phase = "pick"          # pick = 三选一；fall = 方块在下落
         self.choices = []
         self.cursor = 0
@@ -265,6 +266,7 @@ class Game:
     # 每帧更新
     # ==================================================================
     def update(self, dt):
+        self.time += dt
         self.combat.update(dt)
         self.gold += self.combat.take_gold()
         self.hp = int(self.combat.hp)
@@ -319,7 +321,9 @@ class Game:
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)
         view.draw_beams(self.screen, self.combat.beams)
-        view.draw_monsters(self.screen, self.combat.monsters)
+        view.draw_monsters(self.screen, self.combat.monsters, self.time)
+        if self.combat.boss_warning:
+            view.draw_boss_warning(self.screen, self.time)
 
         stats = (f"放置 {self.placed}　合体 {self.merged}　"
                  f"碎裂 {self.shattered}　坍塌 {self.lost}")
