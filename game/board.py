@@ -1,4 +1,4 @@
-"""棋盘 / 落位判定 / 重心稳定判定。
+﻿"""棋盘 / 落位判定 / 重心稳定判定。
 
 对应《规则说明书》第 4 章。这里没有任何物理引擎，
 全部是格子级的离散判定，因此行为完全可预测、可单步调试。
@@ -255,8 +255,7 @@ class Board:
             return False, "跌落"          # 从平台边缘掉下去，摔到地面
         if any((x, y) in self.blocks for x, y in pts):
             return False, "重叠"          # 正常不会发生，防御性判断
-        if not self.structure_stable(pts):
-            return False, "失衡"          # 整座塔的重心压不住平台了
+        # 重力/重心约束已移除：不越界、不重叠就允许放置
         return True, ""
 
     def evaluate(self, cells, ax, ay):

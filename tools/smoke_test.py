@@ -1,4 +1,4 @@
-"""无窗口自检：验证规则逻辑 + 生成截图。
+﻿"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -53,8 +53,7 @@ def test_rules():
     b = Board()
     b.blocks[(16, 14)] = {"kind": "rifle", "center": (16.5, 14.5)}
     ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0), (3, 0)], 16, 13)
-    check("悬在半空、没踩到平台的方块判定为失衡", (not ok) and reason == "失衡",
-          f"reason={reason}")
+    check("重力约束已移除：悬空方块也允许放置", ok, f"reason={reason}")
 
     # 3. 同样的横 I 架在两端柱子上 → 跨空架桥，稳定
     b = Board()
