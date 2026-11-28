@@ -305,6 +305,30 @@ class Combat:
             self.gap_timer = (C.BOSS_WARNING_TIME if nxt in C.BOSS_WAVES
                               else C.WAVE_GAP)
 
+    # ------------------------------------------------------------------
+    # 调试：直接跳到某一波
+    # ------------------------------------------------------------------
+    def skip_to(self, wave, prep=1.0):
+        """清场并跳到第 wave 波（1 基）。用于测试 Boss 波。
+
+        prep 是开波前的准备时间：调试 Boss 时给长一点，方便先把塔摆好。
+        """
+        self.monsters.clear()
+        self.queue.clear()
+        self.beams.clear()
+        self.shocks.clear()
+        self.wave = max(0, int(wave) - 1)
+        self.state = "cleared"
+        self.gap_timer = max(1.0, float(prep))
+        self.enraged = False
+
+    def next_boss_wave(self):
+        """下一个还没打的 Boss 波；已经全过了就返回最后一个。"""
+        for w in C.BOSS_WAVES:
+            if w > self.wave:
+                return w
+        return C.BOSS_WAVES[-1]
+
     @property
     def boss_warning(self):
         """Boss 波快到了（或刚开打）才显示横幅，别整段准备时间都占着屏幕。"""

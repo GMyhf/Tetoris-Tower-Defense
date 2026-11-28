@@ -23,7 +23,7 @@ from game.combat import Combat
 
 
 class Game:
-    def __init__(self, seed=None, headless=False, sandbox=True):
+    def __init__(self, seed=None, headless=False, sandbox=True, start_wave=None, prep=1.0):
         pygame.init()
         view.reset_caches()      # pygame 重开后旧的字体/贴图缓存必须清掉
         self.headless = headless
@@ -71,6 +71,9 @@ class Game:
         self.fall_timer = 0.0
         self.soft_drop = False
         self.roll_choices()
+
+        if start_wave:
+            self.combat.skip_to(start_wave, prep)
 
     # ==================================================================
     # 三选一
@@ -369,6 +372,12 @@ class Game:
                 # 只用方向键和空格，不绑任何字母键（避免被输入法吞掉）
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
+                elif event.key == pygame.K_F5:
+                    # 调试：立刻跳到下一波
+                    self.combat.skip_to(self.combat.wave + 1)
+                elif event.key == pygame.K_F9:
+                    # 调试：直接跳到下一个 Boss 波，给 8 秒摆塔
+                    self.combat.skip_to(self.combat.next_boss_wave(), prep=8)
                 elif self.combat.state in ("lost", "won"):
                     if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                         self.reset()
@@ -417,8 +426,18 @@ def main():
     seed = None
     if "--seed" in sys.argv:
         seed = int(sys.argv[sys.argv.index("--seed") + 1])
+
+    start_wave = None
+    prep = 1.0
+    if "--wave" in sys.argv:
+        start_wave = int(sys.argv[sys.argv.index("--wave") + 1])
+        prep = 3.0
+    if "--boss" in sys.argv:
+        start_wave = C.BOSS_WAVES[0]     # 直接进 Boss 波
+        prep = 12.0                       # 但先给 12 秒摆塔
+
     sandbox = "--economy" not in sys.argv
-    Game(seed=seed, sandbox=sandbox).run()
+    Game(seed=seed, sandbox=sandbox, start_wave=start_wave, prep=prep).run()
 
 
 if __name__ == "__main__":
