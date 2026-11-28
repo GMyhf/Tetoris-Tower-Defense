@@ -321,6 +321,7 @@ class Game:
         view.draw_effects(self.screen, self.particles, self.floaters)
         view.draw_debris(self.screen, self.debris)
         view.draw_beams(self.screen, self.combat.beams)
+        view.draw_shocks(self.screen, self.combat.shocks)
         view.draw_monsters(self.screen, self.combat.monsters, self.time)
         if self.combat.boss_warning:
             view.draw_boss_warning(self.screen, self.time)

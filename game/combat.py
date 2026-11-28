@@ -16,7 +16,8 @@ class Monster:
     """一只怪。坐标为格子空间（浮点），y=19 是地面之上那一行。"""
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
-                 "attack_timer", "enraged", "alive", "hit_flash", "size")
+                 "attack_timer", "enraged", "alive", "hit_flash", "size",
+                 "raged", "summon_timer", "slam_timer")
 
     def __init__(self, kind, x, y, hp_mult=1.0):
         st = C.MONSTER[kind]
@@ -30,7 +31,10 @@ class Monster:
         self.cd = st["cd"]
         self.size = st.get("size", 1)      # 占几格宽（Boss 是 2）
         self.attack_timer = 0.0
-        self.enraged = False
+        self.enraged = False               # 波次超时的狂怒（所有怪）
+        self.raged = False                 # Boss 专属：半血狂暴
+        self.summon_timer = C.BOSS_SUMMON_CD
+        self.slam_timer = C.BOSS_SLAM_CD
         self.alive = True
         self.hit_flash = 0.0
 
@@ -45,6 +49,7 @@ class Combat:
 
         self.monsters = []
         self.beams = []          # (x1, y1, x2, y2, life, color)
+        self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
 
         self.wave = 0
         self.state = "ready"     # ready / wave / cleared / won / lost
@@ -133,12 +138,31 @@ class Combat:
     def _tick_monsters(self, dt):
         lo, hi = self._core_x_range()
         center = (lo + hi) / 2.0
+        spawned = []
 
         for m in self.monsters:
             if not m.alive:
                 continue
             if m.hit_flash > 0:
                 m.hit_flash -= dt
+
+            # Boss 半血狂暴
+            if m.kind == "boss" and not m.raged and m.hp <= m.max_hp * C.BOSS_RAGE_HP:
+                m.raged = True
+                m.speed *= C.BOSS_RAGE_SPEED
+                m.cd *= C.BOSS_RAGE_CD
+                self.shocks.append((m.x, m.y, 0.8, 0.8))
+
+            # Boss 召唤
+            if m.kind == "boss":
+                m.summon_timer -= dt
+                if m.summon_timer <= 0:
+                    m.summon_timer = C.BOSS_SUMMON_CD
+                    for i in range(C.BOSS_SUMMON_COUNT):
+                        side = -1 if m.x < center else 1
+                        spawned.append(Monster("walk",
+                                               m.x + side * (0.4 + i * 0.5),
+                                               19.0, self._hp_mult(self.wave)))
 
             st = C.MONSTER[m.kind]
             speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0)
@@ -176,13 +200,28 @@ class Combat:
                 m.x = stop_x
                 self._hit_core(m, dt)
 
+        if spawned:
+            self.monsters.extend(spawned)
+
     def _hit_core(self, m, dt):
         m.attack_timer -= dt
-        if m.attack_timer <= 0:
-            m.attack_timer = m.cd
-            self.hp = max(0, self.hp - m.dmg)
-            if self.hp <= 0:
-                self.state = "lost"
+        if m.attack_timer > 0:
+            return
+
+        m.attack_timer = m.cd
+        dmg = m.dmg
+
+        # Boss 技能：砸地 —— 贴着核心时每隔一段时间来一次重击
+        if m.kind == "boss":
+            m.slam_timer -= m.cd
+            if m.slam_timer <= 0:
+                m.slam_timer = C.BOSS_SLAM_CD
+                dmg *= C.BOSS_SLAM_MULT
+                self.shocks.append((m.x, m.y, 0.55, 0.55))
+
+        self.hp = max(0, self.hp - dmg)
+        if self.hp <= 0:
+            self.state = "lost"
 
     def _collect_dead(self):
         alive = []
@@ -268,12 +307,14 @@ class Combat:
 
     @property
     def boss_warning(self):
-        """Boss 波要来（或刚开打）时返回 True，用来显示 WARNING 横幅。"""
+        """Boss 波快到了（或刚开打）才显示横幅，别整段准备时间都占着屏幕。"""
         if self.state in ("cleared", "ready"):
-            return (self.wave + 1) in C.BOSS_WAVES
+            if (self.wave + 1) not in C.BOSS_WAVES:
+                return False
+            return self.gap_timer <= C.BOSS_BANNER_TIME
         if self.state == "wave":
             return (self.wave in C.BOSS_WAVES
-                    and self.wave_timer > C.WAVE_TIME_LIMIT - 2.5)
+                    and self.wave_timer > C.WAVE_TIME_LIMIT - C.BOSS_BANNER_TAIL)
         return False
 
     # ------------------------------------------------------------------
@@ -289,6 +330,13 @@ class Combat:
             if nb[4] > 0:
                 alive.append(nb)
         self.beams = alive
+
+        shocks = []
+        for s in self.shocks:
+            ns = (s[0], s[1], s[2] - dt, s[3])
+            if ns[2] > 0:
+                shocks.append(ns)
+        self.shocks = shocks
 
     # 结算金币
     def take_gold(self):

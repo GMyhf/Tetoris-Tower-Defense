@@ -463,6 +463,18 @@ def _monster_sprite(kind, flash=False):
     return big
 
 
+def draw_shocks(surf, shocks):
+    """Boss 砸地的冲击波。"""
+    for (x, y, life, max_life) in shocks:
+        k = 1.0 - max(0.0, life) / max_life
+        r = int(24 + 96 * k)
+        a = int(210 * (1.0 - k))
+        lay = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        pygame.draw.circle(lay, (255, 130, 90, a), (r, r), r, 5)
+        pygame.draw.circle(lay, (255, 220, 180, a // 2), (r, r), int(r * 0.6), 3)
+        surf.blit(lay, (x * C.CELL + C.CELL / 2 - r, y * C.CELL + C.CELL / 2 - r))
+
+
 def draw_monsters(surf, monsters, t=0.0):
     for m in monsters:
         px, py = m.draw_pos()
@@ -473,10 +485,22 @@ def draw_monsters(surf, monsters, t=0.0):
             # Boss：红色描边 + 呼吸感的警示圈
             box = pygame.Rect(px - img.get_width() / 2, py - img.get_height() / 2,
                               img.get_width(), img.get_height())
-            pygame.draw.rect(surf, (255, 60, 60), box.inflate(6, 6), 3, border_radius=8)
-            pulse = 1.0 + 0.12 * math.sin(t * 6.0)
+            speed = 11.0 if m.raged else 6.0
+            pulse = 1.0 + 0.12 * math.sin(t * speed)
+            edge = (255, 40, 40) if m.raged else (255, 60, 60)
+            pygame.draw.rect(surf, edge, box.inflate(6, 6), 4 if m.raged else 3,
+                             border_radius=8)
             glow = box.inflate(int(18 * pulse), int(18 * pulse))
-            pygame.draw.rect(surf, (255, 90, 90), glow, 1, border_radius=12)
+            pygame.draw.rect(surf, edge, glow, 1, border_radius=12)
+            if m.raged:
+                label = get_font(15, True).render("狂暴", True, (255, 220, 220))
+                chip = pygame.Rect(0, 0, label.get_width() + 8, label.get_height() + 2)
+                chip.midbottom = (int(px), box.top - 6)
+                lay2 = pygame.Surface(chip.size, pygame.SRCALPHA)
+                lay2.fill((120, 10, 10, 225))
+                surf.blit(lay2, chip.topleft)
+                pygame.draw.rect(surf, (255, 90, 90), chip, 1, border_radius=4)
+                surf.blit(label, (chip.x + 4, chip.y))
         elif m.enraged:
             pygame.draw.circle(surf, C.BAD, (int(px), int(py)), 16, 2)
 

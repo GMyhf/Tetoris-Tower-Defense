@@ -54,7 +54,18 @@ WAVE_COUNT_STEP = 3
 WAVE_HP_STEP = 0.18
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 4.0               # 波次间隔秒数
-BOSS_WARNING_TIME = 6.0      # Boss 波之前的预警时长
+BOSS_WARNING_TIME = 6.0      # Boss 波之前多给的准备时间
+BOSS_BANNER_TIME = 3.0       # WARNING 横幅只显示这么久（比准备时间短）
+BOSS_BANNER_TAIL = 1.2       # 开打后横幅再停留多久
+
+# ---------------- Boss 技能 ----------------
+BOSS_RAGE_HP = 0.5           # 血量低于这个比例进入狂暴
+BOSS_RAGE_SPEED = 1.7        # 狂暴后移速倍率
+BOSS_RAGE_CD = 0.6           # 狂暴后攻击间隔倍率
+BOSS_SUMMON_CD = 9.0         # 每隔多久召唤小怪
+BOSS_SUMMON_COUNT = 2
+BOSS_SLAM_CD = 6.0           # 每隔多久砸地（接触核心时）
+BOSS_SLAM_MULT = 2.2         # 砸地那一下的伤害倍率
 SPAWN_INTERVAL = 0.9         # 同波内出怪间隔
 WAVE_GOLD_BASE = 40
 WAVE_GOLD_STEP = 10
