@@ -142,6 +142,14 @@ def test_rules():
     r4 = b.simulate_landing(o, 22, 0, "heal")
     check("类型不同的方块不会合体", not r4.get("merge"), f"res={r4}")
 
+    # 13c. 几块拼出来的"形似轮廓"不算合体（两根 I 拼出 2x2 凹口）
+    b = Board()
+    for x in (20, 21, 22, 23):
+        b.blocks[(x, 17)] = {"kind": "ranged", "star": 1, "pid": 0}
+        b.blocks[(x, 18)] = {"kind": "ranged", "star": 1, "pid": 1}
+    r5 = b.simulate_landing(o, 20, 0, "ranged")
+    check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
+
     # 14. 细高比限制：单列垒到 7 层以上就塌（底座宽 1，上限 6 倍）
     b = Board()
     solid_column(b, 16, 13, 19)

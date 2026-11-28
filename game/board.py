@@ -11,7 +11,8 @@ class Board:
     """建造区、地基、核心与已放置方块的集合。"""
 
     def __init__(self):
-        self.blocks = {}    # (x, y) -> {"kind": str, "center": (cx, cy)}
+        self.blocks = {}    # (x, y) -> {"kind": str, "star": int, "pid": int}
+        self.next_pid = 0
         self.holes = set()  # 地基镂空的列 x（本原型默认没有）
         self.core = {
             (x, y)
@@ -247,21 +248,27 @@ class Board:
     # 写入
     # ------------------------------------------------------------------
     def place(self, piece, ax, ay):
-        """放置方块：每一格各自成为一个独立单位（塔）。"""
+        """放置方块：每一格各自成为一个独立单位（塔），并记录它属于哪一块。"""
+        pid = self.next_pid
+        self.next_pid += 1
         for (x, y) in piece.pts_at(ax, ay):
-            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1}
+            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid}
 
     def merge_target(self, cells, ax, ay, kind=None):
-        """合体判定：必须**同类型 + 同形状 + 同朝向**才能合体。
+        """合体判定：必须**同类型 + 同形状 + 同朝向 + 同一块**才能合体。
 
-        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有**同类型**的已有方块
-        —— 说明下面那组格子的轮廓与方块本身形状、朝向完全一致。
+        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有**同类型**的已有方块，
+        并且这些格子：
+          · 全部属于**同一块**已放置的方块（不能是几块拼出来的形似轮廓）
+          · 正好覆盖那一块的全部格子（不能只盖住它的一半）
         合体时方块消失，被覆盖的每一格全部升星。
         """
         h = max(dy for _, dy in cells) + 1
         if kind is None:
             return None
+
         below = []
+        pids = set()
         for dx, dy in cells:
             t = (ax + dx, ay + dy + h)
             info = self.blocks.get(t)
@@ -271,7 +278,15 @@ class Board:
                 return None
             if info["star"] >= C.STAR_MAX:
                 return None
+            pids.add(info.get("pid"))
             below.append(t)
+
+        if len(pids) != 1:
+            return None                      # 几块拼出来的轮廓，不算合体
+        pid = next(iter(pids))
+        if sum(1 for v in self.blocks.values() if v.get("pid") == pid) != len(cells):
+            return None                      # 只盖住那一块的一部分，也不算
+
         return below
 
     def upgrade(self, cells):
