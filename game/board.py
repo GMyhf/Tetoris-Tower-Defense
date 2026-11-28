@@ -68,7 +68,7 @@ class Board:
         return [(x, y + 1) for (x, y) in pts if self.is_support(x, y + 1)]
 
     def is_stable(self, pts):
-        """整块重心必须落在实际支撑点的水平跨度之内。
+        """单块稳定性：整块重心必须落在实际支撑点的水平跨度之内。
 
         支撑区间不要求连续 —— 允许跨过镂空架桥，这是设计上的进阶技巧。
         """
@@ -79,6 +79,78 @@ class Board:
         lo = min(x for x, _ in sups)
         hi = max(x for x, _ in sups) + 1
         return lo - 1e-9 <= center_x <= hi + 1e-9
+
+    # ------------------------------------------------------------------
+    # 整体倾覆判定
+    # ------------------------------------------------------------------
+    def _component(self, blocks, seed):
+        """与 seed 四连通的一组方块。"""
+        if seed not in blocks:
+            return set()
+        seen = {seed}
+        stack = [seed]
+        while stack:
+            x, y = stack.pop()
+            for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if nb in blocks and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        return seen
+
+    def _contacts(self, cells):
+        """该组方块与地基/核心直接接触的格子（决定它站在多宽的底座上）。"""
+        return [(x, y) for (x, y) in cells
+                if self.is_floor(x, y + 1) or (x, y + 1) in self.core]
+
+    def topple_check(self, extra_cells):
+        """模拟放上 extra_cells 之后，整片结构会不会整体翻倒。
+
+        判据：把与地基连通的整组方块视为刚体，它的总重心必须落在
+        它与地面的接触带之内。这是单块判定抓不到的情形 ——
+        每块单独都稳，但层层叠起来整体重心偏出了底座。
+
+        返回 (是否会翻倒, 细节 dict)。
+        """
+        if not C.TOPPLE_ENABLED or not extra_cells:
+            return False, {}
+
+        sim = dict(self.blocks)
+        for c in extra_cells:
+            sim[c] = {"kind": "temp", "center": (0.0, 0.0)}
+
+        comp = self._component(sim, extra_cells[0])
+        contacts = self._contacts(comp)
+        if not contacts:
+            return False, {}
+
+        com_x = sum(x + 0.5 for x, _ in comp) / len(comp)
+        lo = min(x for x, _ in contacts)
+        hi = max(x for x, _ in contacts) + 1
+        info = {"com_x": com_x, "lo": lo, "hi": hi, "cells": comp}
+
+        if not (lo - 1e-9 <= com_x <= hi + 1e-9):
+            return True, info
+
+        # 可选：细高比限制（默认关闭）。开启后，比底座高太多倍的塔判定为不稳。
+        if C.SLENDERNESS_LIMIT:
+            height = max(y for _, y in comp) - min(y for _, y in comp) + 1
+            if height > (hi - lo) * C.SLENDERNESS_LIMIT:
+                return True, info
+
+        return False, info
+
+    def structure_guides(self):
+        """给渲染层用：当前结构的总重心与底座支撑带。"""
+        if not self.blocks:
+            return None
+        comp = set(self.blocks)
+        contacts = self._contacts(comp)
+        if not contacts:
+            return None
+        com_x = sum(x + 0.5 for x, _ in comp) / len(comp)
+        return {"com_x": com_x,
+                "lo": min(x for x, _ in contacts),
+                "hi": max(x for x, _ in contacts) + 1}
 
     def evaluate(self, cells, ax, ay):
         """返回 (是否合法, 失败原因)。原因用于 HUD 提示和调试。"""
@@ -91,7 +163,10 @@ class Board:
         if any((x, y) in self.blocks or (x, y) in self.core for x, y in pts):
             return False, "重叠"          # 正常不会发生，防御性判断
         if not self.is_stable(pts):
-            return False, "倾倒"          # 重心落在支撑区间之外
+            return False, "倾倒"          # 单块重心落在支撑区间之外
+        topple, _ = self.topple_check(pts)
+        if topple:
+            return False, "倾覆"          # 整片结构重心偏出底座，整体翻倒
         return True, ""
 
     def bad_cells(self, cells, ax, ay):
@@ -101,7 +176,7 @@ class Board:
         if ok:
             return []
 
-        if reason in ("跌落", "越界"):
+        if reason in ("跌落", "越界", "倾覆"):
             return pts
         if reason == "倾倒":
             # 只把悬挑出去、没有支撑的格子标红，画面上更精确

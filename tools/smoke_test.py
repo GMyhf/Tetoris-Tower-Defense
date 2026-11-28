@@ -86,6 +86,20 @@ def test_rules():
     check("重心偏出支撑区间左侧判定为倾倒",
           not b.is_stable([(16, 13), (17, 13), (18, 13)]))
 
+    # 8. 整体倾覆：每一块单独看都稳，但层层往外叠，整片重心偏出底座
+    b = Board()
+    for c in ((21, 19), (21, 18), (22, 18)):
+        b.blocks[c] = {"kind": "ranged", "center": (0, 0)}
+    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0)], 21, 17)
+    check("单块都稳但整体重心偏出底座 → 倾覆", (not ok) and reason == "倾覆", f"reason={reason}")
+
+    # 9. 同样的结构，底座够宽 → 不倾覆
+    b = Board()
+    for c in ((21, 19), (22, 19), (23, 19), (21, 18), (22, 18)):
+        b.blocks[c] = {"kind": "ranged", "center": (0, 0)}
+    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0)], 21, 17)
+    check("底座足够宽时同样的结构不倾覆", ok, f"reason={reason}")
+
 
 def test_render():
     print("\n=== 渲染自检 ===")

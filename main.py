@@ -181,6 +181,7 @@ class Game:
         view.draw_background(self.screen, self.board)
         view.draw_ground(self.screen, self.board)
         view.draw_blocks(self.screen, self.board)
+        view.draw_structure_guides(self.screen, self.board)
         view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
 
         if self.piece is not None:

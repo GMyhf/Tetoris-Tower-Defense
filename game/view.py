@@ -132,6 +132,38 @@ def draw_blocks(surf, board):
         pygame.draw.circle(surf, C.KIND_COLOR[info["kind"]], (cx, cy), 2)
 
 
+def draw_structure_guides(surf, board):
+    """把"重心"和"底座支撑带"画出来，让整体倾覆规则可见、可学。"""
+    g = board.structure_guides()
+    if g is None:
+        return
+
+    x_lo = int(g["lo"] * C.CELL)
+    x_hi = int(g["hi"] * C.CELL)
+
+    # 底座接触带：地基行上的一段橙色高亮
+    band = pygame.Rect(x_lo, C.GROUND_ROW * C.CELL - 1, x_hi - x_lo, 7)
+    layer = pygame.Surface(band.size, pygame.SRCALPHA)
+    layer.fill((240, 160, 60, 190))
+    surf.blit(layer, band.topleft)
+
+    # 总重心：一条黄色虚线
+    x = int(g["com_x"] * C.CELL)
+    bottom = C.GROUND_ROW * C.CELL
+    y = 0
+    while y < bottom:
+        pygame.draw.line(surf, (255, 214, 80), (x, y), (x, min(y + 12, bottom)), 2)
+        y += 20
+
+    # 顶部的小三角，标明"这是重心线"
+    pygame.draw.polygon(surf, (255, 214, 80),
+                        [(x, 0), (x - 6, 10), (x + 6, 10)])
+
+    # 重心偏出底座的警示
+    if not (g["lo"] - 1e-9 <= g["com_x"] <= g["hi"] + 1e-9):
+        pygame.draw.line(surf, C.BAD, (x, 0), (x, bottom), 3)
+
+
 def draw_core(surf, board, hp_ratio=1.0):
     for (x, y) in sorted(board.core):
         rect = cell_rect(x, y)
@@ -174,7 +206,7 @@ def draw_ghost(surf, board, piece):
     for (x, y) in ghost.pts():
         rect = cell_rect(x, y, pad=2)
         layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-        fill = (90, 20, 20, 150) if (x, y) in bad else (*color, 65)
+        fill = (110, 24, 24, 175) if (x, y) in bad else (*color, 90)
         layer.fill(fill)
         surf.blit(layer, rect.topleft)
         edge = C.BAD if (x, y) in bad else C.GHOST
