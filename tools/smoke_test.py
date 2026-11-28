@@ -275,6 +275,18 @@ def test_input():
     check("↑ 键调用的 rotate() 能改变形状",
           ok and game.piece.cells != before, f"rot={game.piece.rot}")
 
+    # 数字键 1/2/3 直接购买
+    game = Game(seed=11, sandbox=True)
+    want = game.choices[1]["piece"].kind
+    pygame.event.post(pygame.event.Event(
+        pygame.KEYDOWN, {"key": pygame.K_2, "mod": 0, "unicode": "2"}))
+    game.handle_events()
+    check("按数字键 2 直接进入下落阶段",
+          game.phase == "fall" and game.piece is not None, f"phase={game.phase}")
+    check("按数字键买到的就是第 2 张卡",
+          game.piece is not None and game.piece.kind == want,
+          f"{game.piece.kind if game.piece else None} != {want}")
+
     pygame.quit()
 
 

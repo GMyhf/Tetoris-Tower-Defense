@@ -412,16 +412,16 @@ def draw_monsters(surf, monsters):
 
 
 def draw_choices(surf, choices, cursor, gold, sandbox):
-    """右侧的三选一面板：↑↓ 挑，空格确认。"""
+    """右侧商店：三块候选，按 1/2/3 直接购买，也可以 ↑↓ + 空格。"""
     card_w, card_h, gap = 212, 88, 8
     x0 = C.WIDTH - card_w - 24
-    y0 = 24
+    y0 = 34
     total_h = len(choices) * card_h + (len(choices) - 1) * gap
 
-    panel = pygame.Rect(x0 - 8, y0 - 30, card_w + 16, total_h + 42)
+    panel = pygame.Rect(x0 - 8, y0 - 34, card_w + 16, total_h + 46)
     pygame.draw.rect(surf, C.PANEL, panel, border_radius=12)
     pygame.draw.rect(surf, (52, 60, 80), panel, width=2, border_radius=12)
-    text(surf, "选择要部署的方块", (x0, y0 - 24), 16, C.TEXT_DIM)
+    text(surf, "商店 · 选一块部署（按 1/2/3）", (x0 - 2, y0 - 28), 15, C.TEXT_DIM)
 
     for i, ch in enumerate(choices):
         p, cost = ch["piece"], ch["cost"]
@@ -434,10 +434,17 @@ def draw_choices(surf, choices, cursor, gold, sandbox):
                          (255, 210, 90) if i == cursor else (52, 60, 80),
                          rect, width=2, border_radius=10)
 
+        # 左上角的数字键提示
+        badge = pygame.Rect(rect.x + 8, rect.y + 8, 22, 22)
+        pygame.draw.rect(surf, (255, 210, 90) if i == cursor else (70, 80, 104),
+                         badge, border_radius=6)
+        text(surf, str(i + 1), (badge.centerx, badge.y + 1), 15, (20, 20, 26),
+             bold=True, align="center")
+
         # 形状预览
         s = 18
         w, h = p.width(), p.height()
-        ox = rect.x + 16 + (56 - w * s) // 2
+        ox = rect.x + 42 + (56 - w * s) // 2
         oy = rect.y + (card_h - h * s) // 2
         for dx, dy in p.cells:
             r = pygame.Rect(ox + dx * s, oy + dy * s, s - 1, s - 1)
@@ -446,19 +453,13 @@ def draw_choices(surf, choices, cursor, gold, sandbox):
                 col = tuple(c // 3 for c in col)
             pygame.draw.rect(surf, col, r, border_radius=2)
 
-        text(surf, C.KIND_NAME[p.kind], (rect.x + 88, rect.y + 14), 18,
+        text(surf, C.KIND_NAME[p.kind], (rect.x + 108, rect.y + 14), 18,
              C.KIND_COLOR[p.kind] if afford else C.TEXT_DIM, bold=True)
-        text(surf, f"{cost} 金", (rect.x + 88, rect.y + 42), 17,
+        text(surf, f"{cost} 金", (rect.x + 108, rect.y + 42), 17,
              (250, 210, 110) if afford else (200, 90, 90))
         if not afford:
-            text(surf, "买不起", (rect.right - 14, rect.y + 14), 14, (220, 100, 100),
+            text(surf, "买不起", (rect.right - 12, rect.y + 12), 14, (220, 100, 100),
                  align="right")
-
-        if i == cursor:
-            pygame.draw.polygon(surf, (255, 220, 120),
-                                [(rect.x - 4, rect.centery - 8),
-                                 (rect.x + 6, rect.centery),
-                                 (rect.x - 4, rect.centery + 8)])
 
 
 def draw_structure_guides(surf, board):

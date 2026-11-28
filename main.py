@@ -329,7 +329,7 @@ class Game:
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
-            "hint": ("↑ ↓ 选择方块    空格 确认    ESC 退出"
+            "hint": ("按 1 / 2 / 3 直接购买　　↑ ↓ 选择　空格 确认　　ESC 退出"
                      if self.phase == "pick" else
                      "← → 移动    ↑ 旋转    ↓ 加速    空格 落底    ESC 退出"),
         })
@@ -371,7 +371,17 @@ class Game:
                     if event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_KP_ENTER):
                         self.reset()
                 elif self.phase == "pick":
-                    if event.key == pygame.K_UP:
+                    # 数字键 1/2/3 直接购买并开落，像商店一样
+                    if event.key in (pygame.K_1, pygame.K_KP1):
+                        self.cursor = 0
+                        self.confirm_choice()
+                    elif event.key in (pygame.K_2, pygame.K_KP2):
+                        self.cursor = 1
+                        self.confirm_choice()
+                    elif event.key in (pygame.K_3, pygame.K_KP3):
+                        self.cursor = 2
+                        self.confirm_choice()
+                    elif event.key == pygame.K_UP:
                         self.move_cursor(-1)
                     elif event.key == pygame.K_DOWN:
                         self.move_cursor(1)
