@@ -761,38 +761,53 @@ def _glow_text(surf, s, center, size, color, glow):
 
 
 def draw_boss_warning(surf, t, wave=None):
-    """Boss 波之前的预警横幅。最终 Boss（最后一波）用金色，普通 Boss 用红色。"""
+    """Boss 波之前的预警横幅。最终 Boss（最后一波）用金色，普通 Boss 用红色。
+
+    带一个低频频闪（约 1.4 Hz）——慢而重的闪，压迫感来自节奏而不是速度。
+    """
     final = bool(wave) and wave == C.BOSS_WAVES[-1]
     stripe = (255, 214, 90) if final else (255, 194, 64)
     stripe_bg = (40, 26, 4) if final else (26, 6, 6)
     band_rgb = (88, 58, 8) if final else (70, 6, 6)
     glow_rgb = (150, 96, 10) if final else (140, 10, 10)
-    warn_col = (255, 226, 130) if final else (255, int(120 + 100 * (0.5 + 0.5 * math.sin(t * 5.0))), 120)
+
+    # 低频频闪：0 = 暗，1 = 最亮
+    strobe = 0.5 + 0.5 * math.sin(t * 2.0 * math.pi * C.WARNING_STROBE_HZ)
+    warn_col = (255, 226, 130) if final else (255, int(110 + 110 * strobe), 110)
 
     w = C.WIDTH                # 铺满整屏，文字严格居中
     top, height = 212, 152
     band = pygame.Rect(0, top, w, height)
-    pulse = 0.5 + 0.5 * math.sin(t * 5.0)
 
-    # 中间亮、两边淡的渐变底
+    # 中间亮、两边淡的渐变底，亮度跟着频闪走
     lay = pygame.Surface(band.size, pygame.SRCALPHA)
     for y in range(height):
         k = 1.0 - abs(y - height / 2) / (height / 2)
-        alpha = int(120 + 90 * k + 25 * pulse * k)
+        alpha = int(90 + 80 * k + 80 * strobe * k)
         pygame.draw.line(lay, band_rgb + (alpha,), (0, y), (w, y))
     surf.blit(lay, band.topleft)
 
-    # 上下两条滚动的警示斜纹
+    # 频闪时整个横幅再压一层亮红，明暗对比更狠
+    flash = pygame.Surface(band.size, pygame.SRCALPHA)
+    flash.fill((210, 30, 20, int(95 * strobe)))
+    surf.blit(flash, band.topleft)
+
+    # 上下两条滚动的警示斜纹（频闪时更亮更粗）
     _hazard_strip(surf, pygame.Rect(0, top, w, 12), t, bg=stripe_bg, stripe=stripe)
     _hazard_strip(surf, pygame.Rect(0, top + height - 12, w, 12), t,
                   bg=stripe_bg, stripe=stripe)
+    edge_col = (255, int(70 + 150 * strobe), 70)
+    pygame.draw.line(surf, edge_col, (0, top), (w, top), 2 + int(4 * strobe))
+    pygame.draw.line(surf, edge_col, (0, band.bottom), (w, band.bottom),
+                     2 + int(4 * strobe))
 
     cx = w // 2
     _glow_text(surf, "W A R N I N G", (cx, top + 42), 28, warn_col, glow_rgb)
+    size = 52 + int(3 * strobe)
     if final:
-        _glow_text(surf, "FINAL  BOSS", (cx, top + 84), 52, (255, 246, 214), glow_rgb)
+        _glow_text(surf, "FINAL  BOSS", (cx, top + 84), size, (255, 246, 214), glow_rgb)
     else:
-        _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), 52, (255, 250, 250), glow_rgb)
+        _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), size, (255, 250, 250), glow_rgb)
     if wave:
         label = f"第 {wave} 波 · 最终首领" if final else f"第 {wave} 波 · 首领来袭"
         text(surf, label, (cx, top + 116), 17,
