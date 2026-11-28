@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 全局配置。
+﻿"""塔防俄罗斯方块 —— 全局配置。
 
 所有可调数值集中在这里，方便后续打磨平衡性。
 对应《规则说明书》第 2、6、7 章的硬性规定。
@@ -17,11 +17,25 @@ CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心：贴着平台下�
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
 # 四种塔，全部是"远程类"（近战范围塔太鸡肋，已移除）
+# 七种塔，机制各不相同：单体 / 多目标 / 持续伤害 / 减速 / 链式 / 超远 / 治疗
 TOWER = {
-    "rifle":   {"range": 8.0,  "cooldown": 0.70, "damage": 5},            # 步枪：稳定单体
-    "sniper":  {"range": 13.0, "cooldown": 2.40, "damage": 26},           # 狙击：超远、高伤、慢
-    "shotgun": {"range": 6.0,  "cooldown": 1.30, "damage": 5, "targets": 3},  # 霰弹：近距多目标
-    "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},           # 治疗：回核心血
+    # 基础单体，稳、便宜
+    "rifle":   {"range": 8.0,  "cooldown": 0.70, "damage": 5},
+    # 超远、高单发、极慢——专治 Boss
+    "sniper":  {"range": 13.0, "cooldown": 2.40, "damage": 26},
+    # 近距离同时打 3 个
+    "shotgun": {"range": 6.0,  "cooldown": 1.30, "damage": 5,  "targets": 3},
+    # 火焰：范围内全部点燃，持续掉血
+    "flamer":  {"range": 4.5,  "cooldown": 1.10, "damage": 2,  "targets": 5,
+                "burn_dps": 7.0, "burn_time": 4.0},
+    # 冰冻：伤害极低，但把怪冻慢
+    "frost":   {"range": 7.5,  "cooldown": 2.00, "damage": 1,  "targets": 3,
+                "slow": 0.45, "slow_time": 3.0},
+    # 电磁：闪电在怪之间跳，每跳伤害衰减
+    "tesla":   {"range": 8.5,  "cooldown": 1.60, "damage": 10, "chain": 3,
+                "chain_range": 3.5, "chain_falloff": 0.7},
+    # 治疗：回核心血
+    "heal":    {"range": 0.0,  "cooldown": 3.00, "damage": -4},
 }
 
 STAR_MAX = 5                 # 星级上限
@@ -78,9 +92,9 @@ START_GOLD = 200             # 开局启动资金
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
-COST = {"rifle": 55, "sniper": 90, "shotgun": 70, "heal": 50}
+COST = {"rifle": 55, "shotgun": 70, "frost": 65, "flamer": 75, "tesla": 85, "sniper": 90, "heal": 50}
 
-KIND_NAME = {"rifle": "步枪", "sniper": "狙击", "shotgun": "霰弹", "heal": "治疗"}
+KIND_NAME = {"rifle": "步枪", "shotgun": "霰弹", "frost": "冰冻", "flamer": "火焰", "tesla": "电磁", "sniper": "狙击", "heal": "治疗"}
 
 # 下落速度（秒 / 格）—— 放慢，给玩家时间思考和瞄准
 FALL_INTERVAL = 0.80
@@ -111,8 +125,11 @@ HOLE = (10, 11, 16)
 
 KIND_COLOR = {
     "rifle": (72, 148, 255),      # 蓝
-    "sniper": (158, 120, 255),    # 紫
     "shotgun": (248, 168, 68),    # 琥珀
+    "frost": (92, 206, 232),      # 冰蓝
+    "flamer": (255, 112, 62),     # 橙红
+    "tesla": (250, 224, 92),      # 电黄
+    "sniper": (158, 120, 255),    # 紫
     "heal": (86, 200, 128),       # 绿
 }
 

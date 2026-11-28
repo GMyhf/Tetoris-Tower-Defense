@@ -158,16 +158,6 @@ _SPRITES = {
         ".#b..b#.",
         ".##..##.",
     ],
-    "sniper": [
-        "......#.",
-        "..####..",
-        ".#hhhh#.",
-        ".#sese#.",
-        "..####..",
-        ".#bbbb#g",
-        ".#bbbb#g",
-        ".##..##.",
-    ],
     "shotgun": [
         "..####..",
         ".#hhhh#.",
@@ -176,6 +166,46 @@ _SPRITES = {
         ".#bbbb#.",
         ".#bbbb#g",
         ".#b..b#.",
+        ".##..##.",
+    ],
+    "frost": [
+        "....#...",
+        ".#..#.#.",
+        "..####..",
+        ".#hwwh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bbbb#.",
+        ".##..##.",
+    ],
+    "flamer": [
+        "..#.....",
+        ".###....",
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bbbb#g",
+        ".##..##.",
+    ],
+    "tesla": [
+        "....#...",
+        "...#.#..",
+        "..#.....",
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".##..##.",
+    ],
+    "sniper": [
+        "......#.",
+        "..####..",
+        ".#hhhh#.",
+        ".#sese#.",
+        "..####..",
+        ".#bbbb#g",
+        ".#bbbb#g",
         ".##..##.",
     ],
     "heal": [
@@ -430,8 +460,8 @@ _MONSTER_SCALE = {"walk": 3, "fly": 3, "ranged": 3, "boss": 8}
 _monster_cache = {}
 
 
-def _monster_sprite(kind, flash=False):
-    key = (kind, flash)
+def _monster_sprite(kind, flash=False, tint=None):
+    key = (kind, flash, tint)
     if key in _monster_cache:
         return _monster_cache[key]
 
@@ -441,6 +471,12 @@ def _monster_sprite(kind, flash=False):
     if flash:
         # 中弹时只是提亮，不能整只变白（Boss 会被打成白色剪影）
         body = tuple(min(255, int(c + 85)) for c in body)
+    if tint == "burn":
+        body = tuple(min(255, int(c * 0.55 + t * 0.65))
+                     for c, t in zip(body, (255, 140, 40)))
+    elif tint == "slow":
+        body = tuple(min(255, int(c * 0.5 + t * 0.7))
+                     for c, t in zip(body, (90, 205, 240)))
     palette = {
         "#": (18, 14, 18),
         "b": body,
@@ -478,7 +514,8 @@ def draw_shocks(surf, shocks):
 def draw_monsters(surf, monsters, t=0.0):
     for m in monsters:
         px, py = m.draw_pos()
-        img = _monster_sprite(m.kind, flash=m.hit_flash > 0)
+        tint = "burn" if m.burn_t > 0 else ("slow" if m.slow_t > 0 else None)
+        img = _monster_sprite(m.kind, flash=m.hit_flash > 0, tint=tint)
         surf.blit(img, (px - img.get_width() / 2, py - img.get_height() / 2))
 
         if m.kind == "boss":

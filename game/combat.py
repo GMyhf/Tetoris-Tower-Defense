@@ -17,7 +17,8 @@ class Monster:
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
                  "attack_timer", "enraged", "alive", "hit_flash", "size",
-                 "raged", "summon_timer", "slam_timer", "final")
+                 "raged", "summon_timer", "slam_timer", "final",
+                 "burn_t", "burn_dps", "slow_t", "slow_f")
 
     def __init__(self, kind, x, y, hp_mult=1.0):
         st = C.MONSTER[kind]
@@ -36,6 +37,10 @@ class Monster:
         self.summon_timer = C.BOSS_SUMMON_CD
         self.slam_timer = C.BOSS_SLAM_CD
         self.final = False                 # 是否是最终 Boss（第 20 波）
+        self.burn_t = 0.0                  # 剩余燃烧时间
+        self.burn_dps = 0.0
+        self.slow_t = 0.0                  # 剩余减速时间
+        self.slow_f = 1.0                  # 减速后的速度倍率
         self.alive = True
         self.hit_flash = 0.0
 
@@ -106,6 +111,12 @@ class Combat:
                     self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
                 continue
 
+            if info["kind"] == "tesla":
+                chain = self._tesla_chain(cx, cy, reach, st, dmg)
+                if chain:
+                    info["cd"] = cd
+                continue
+
             targets = self._targets_in_range(cx, cy, reach, st.get("targets", 1))
             if not targets:
                 continue
@@ -113,17 +124,57 @@ class Combat:
             for t in targets:
                 t.hp -= dmg
                 t.hit_flash = 0.12
+                if info["kind"] == "flamer":
+                    t.burn_t = max(t.burn_t, st["burn_time"])
+                    t.burn_dps = max(t.burn_dps, st["burn_dps"])
+                elif info["kind"] == "frost":
+                    t.slow_t = max(t.slow_t, st["slow_time"])
+                    t.slow_f = min(t.slow_f, st["slow"])
 
             if info["kind"] == "sniper":
                 color, life = (236, 214, 255), 0.16
             elif info["kind"] == "shotgun":
                 color, life = (255, 196, 110), 0.10
+            elif info["kind"] == "flamer":
+                color, life = (255, 130, 60), 0.14
+            elif info["kind"] == "frost":
+                color, life = (140, 230, 255), 0.14
             else:
                 color, life = (150, 210, 255), 0.09
             for t in targets:
                 self.beams.append((cx, cy, t.x, t.y, life, color))
             info["cd"] = cd
         self._collect_dead()
+
+    def _tesla_chain(self, cx, cy, reach, st, dmg):
+        """电磁塔：先打最近的，再跳到离上一个最近的，伤害每跳衰减。"""
+        first = self._targets_in_range(cx, cy, reach, 1)
+        if not first:
+            return []
+
+        hit = []
+        cur = first[0]
+        d = dmg
+        while cur is not None and len(hit) < st["chain"]:
+            cur.hp -= d
+            cur.hit_flash = 0.12
+            hit.append(cur)
+            d *= st["chain_falloff"]
+
+            nxt, best = None, st["chain_range"]
+            for m in self.monsters:
+                if not m.alive or m in hit:
+                    continue
+                dist = math.hypot(m.x - cur.x, m.y - cur.y)
+                if dist <= best:
+                    best, nxt = dist, m
+            cur = nxt
+
+        prev = (cx, cy)
+        for m in hit:
+            self.beams.append((prev[0], prev[1], m.x, m.y, 0.12, (255, 236, 130)))
+            prev = (m.x, m.y)
+        return hit
 
     # ------------------------------------------------------------------
     # 怪物
@@ -147,6 +198,18 @@ class Combat:
             if m.hit_flash > 0:
                 m.hit_flash -= dt
 
+            # 燃烧：持续掉血
+            if m.burn_t > 0:
+                m.burn_t -= dt
+                m.hp -= m.burn_dps * dt
+                if m.burn_t <= 0:
+                    m.burn_dps = 0.0
+            # 减速：时间到了恢复原速
+            if m.slow_t > 0:
+                m.slow_t -= dt
+                if m.slow_t <= 0:
+                    m.slow_f = 1.0
+
             # Boss 半血狂暴
             if m.kind == "boss" and not m.raged and m.hp <= m.max_hp * C.BOSS_RAGE_HP:
                 m.raged = True
@@ -166,7 +229,7 @@ class Combat:
                                                19.0, self._hp_mult(self.wave)))
 
             st = C.MONSTER[m.kind]
-            speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0)
+            speed = m.speed * (C.RAGE_SPEED_MULT if m.enraged else 1.0) * m.slow_f
 
             if m.kind == "fly":
                 tx, ty = center, 18.2
