@@ -49,7 +49,7 @@ class Monster:
 
 
 class Combat:
-    def __init__(self, board, rng=None):
+    def __init__(self, board, rng=None, params=None):
         self.board = board
         self.rng = rng or random.Random()
 
@@ -69,7 +69,9 @@ class Combat:
         self.gap_timer = C.WAVE_FIRST_GAP
         self.enraged = False
 
-        self.hp = C.CORE_MAX_HP
+        self.params = params or C.DIFFICULTY[C.DEFAULT_DIFFICULTY]
+        self.core_max_hp = self.params["core"]
+        self.hp = self.core_max_hp
         self.gold_banked = 0     # 待结算给玩家的金币
         self.kills = 0
 
@@ -153,8 +155,8 @@ class Combat:
         dmg *= self.damage_mult()          # 消行带来的全局伤害加成
 
         if info["kind"] == "heal":
-            if self.hp < C.CORE_MAX_HP:
-                self.hp = min(C.CORE_MAX_HP, self.hp - dmg)
+            if self.hp < self.core_max_hp:
+                self.hp = min(self.core_max_hp, self.hp - dmg)
                 info["cd"] = cd
                 self.beams.append((cx, cy, cx, cy - 0.6, 0.25, 0.25, "heal",
                                    (120, 240, 160)))
@@ -356,7 +358,7 @@ class Combat:
             return
 
         m.attack_timer = m.cd
-        dmg = m.dmg
+        dmg = m.dmg * self.params["dmg"]
 
         # Boss 技能：砸地 —— 贴着核心时每隔一段时间来一次重击
         if m.kind == "boss":
@@ -392,7 +394,7 @@ class Combat:
             if m.hp <= 0:
                 m.alive = False
                 self.kills += 1
-                self.gold_banked += C.MONSTER[m.kind]["gold"]
+                self.gold_banked += int(C.MONSTER[m.kind]["gold"] * self.params["gold"])
             elif m.alive:
                 alive.append(m)
         self.monsters = alive
@@ -422,7 +424,8 @@ class Combat:
         第 1 波 1.0 倍，第 10 波约 3.6 倍，第 20 波约 8.8 倍。
         """
         n = max(0, wave - 1)
-        return 1.0 + C.WAVE_HP_STEP * n + C.WAVE_HP_QUAD * n * n
+        base = 1.0 + C.WAVE_HP_STEP * n + C.WAVE_HP_QUAD * n * n
+        return base * self.params["mhp"]
 
     def _spawn(self, kind):
         side = self.rng.choice([-1, 1])
@@ -477,7 +480,8 @@ class Combat:
                 self._spawn(self.queue.pop())
 
         if not self.queue and not self.monsters:
-            self.gold_banked += C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave
+            self.gold_banked += int((C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave)
+                                   * self.params["gold"])
             self.state = "cleared"
             nxt = self.wave + 1
             # Boss 波之前多给一点准备时间，配合预警横幅

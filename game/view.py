@@ -1025,7 +1025,7 @@ def _baseline_text(surf, s, x, baseline, size, color, bold=False):
     return img.get_width()
 
 
-def draw_title(surf, t):
+def draw_title(surf, t, diff_key="normal"):
     """开始界面：标题 + 飘落的方块装饰 + 开始提示。"""
     surf.fill(C.BG)
 
@@ -1067,12 +1067,33 @@ def draw_title(surf, t):
     _glow_text(surf, "T E T R I S   ×   T O W E R   D E F E N S E",
                (C.WIDTH // 2, 296), 20, (150, 162, 188), (10, 20, 40))
 
+    # 难度选择：三个胶囊，← → 切换
+    order = C.DIFFICULTY_ORDER
+    chip_w, gap = 150, 16
+    total_w = chip_w * len(order) + gap * (len(order) - 1)
+    x0 = C.WIDTH // 2 - total_w // 2
+    for i, key in enumerate(order):
+        d = C.DIFFICULTY[key]
+        r = pygame.Rect(x0 + i * (chip_w + gap), 372, chip_w, 40)
+        active = key == diff_key
+        pygame.draw.rect(surf, (44, 52, 74) if active else (26, 30, 42),
+                         r, border_radius=10)
+        pygame.draw.rect(surf, (255, 206, 90) if active else (54, 62, 82),
+                         r, width=2, border_radius=10)
+        text(surf, d["name"], (r.centerx, r.y + 8), 20,
+             (255, 236, 170) if active else C.TEXT_DIM, bold=active, align="center")
+
+    text(surf, C.DIFFICULTY[diff_key]["desc"], (C.WIDTH // 2, 420), 16,
+         C.TEXT_DIM, align="center")
+    text(surf, "← → 切换难度", (C.WIDTH // 2, 444), 15, (120, 130, 152),
+         align="center")
+
     if int(t * 1.8) % 2 == 0:
-        text(surf, "按 空格 开始", (C.WIDTH // 2, 400), 26, (255, 236, 170),
+        text(surf, "按 空格 开始", (C.WIDTH // 2, 490), 26, (255, 236, 170),
              bold=True, align="center")
 
     text(surf, "1 / 2 / 3 购买　　← → 移动　　↑ 旋转　　空格 落底",
-         (C.WIDTH // 2, 470), 17, C.TEXT_DIM, align="center")
+         (C.WIDTH // 2, 540), 17, C.TEXT_DIM, align="center")
     text(surf, "ESC 退出", (C.WIDTH // 2, C.HEIGHT - 48), 15, (110, 118, 136),
          align="center")
     text(surf, "计算概论B 课程大作业", (C.WIDTH - 24, C.HEIGHT - 40), 14,
@@ -1157,6 +1178,9 @@ def draw_hud(surf, state):
                      border_radius=2)
 
     text(surf, "WAVE", (box.x + 16, box.y + 10), 13, C.TEXT_DIM, bold=True)
+    if state.get("diff"):
+        text(surf, state["diff"], (box.right - 16, box.y + 9), 13, (150, 160, 182),
+             bold=True, align="right")
 
     # 大号波次数字 + 小号总数，按基线对齐
     base = box.y + 66

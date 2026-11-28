@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 全局配置。
+"""塔防俄罗斯方块 —— 全局配置。
 
 所有可调数值集中在这里，方便后续打磨平衡性。
 对应《规则说明书》第 2、6、7 章的硬性规定。
@@ -126,7 +126,20 @@ CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍�
 # 这正是 e 的定义式，随 k 递减收敛到 e^A —— 天然有上限，不会无限膨胀。
 CLEAR_MULT_A = 0.30
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
-CORE_MAX_HP = 1000           # 核心血量
+CORE_MAX_HP = 1000           # 核心血量（普通难度）
+
+# ---------------- 难度 ----------------
+# core: 核心血量；dmg: 怪物伤害倍率；gold: 金币收入倍率；mhp: 怪物血量倍率
+DIFFICULTY = {
+    "easy":   {"name": "简单", "desc": "核心 1400 血 · 怪伤害 85% · 金币 125% · 怪血 85%",
+               "core": 1400, "dmg": 0.85, "gold": 1.25, "mhp": 0.85},
+    "normal": {"name": "普通", "desc": "标准规则",
+               "core": 1000, "dmg": 1.00, "gold": 1.00, "mhp": 1.00},
+    "hard":   {"name": "困难", "desc": "核心 750 血 · 怪伤害 120% · 金币 85% · 怪血 115%",
+               "core": 750,  "dmg": 1.20, "gold": 0.85, "mhp": 1.15},
+}
+DIFFICULTY_ORDER = ("easy", "normal", "hard")
+DEFAULT_DIFFICULTY = "normal"
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
 COST = {"rifle": 55, "catapult": 70, "frost": 65, "flamer": 75, "tesla": 85, "sniper": 90, "heal": 50}

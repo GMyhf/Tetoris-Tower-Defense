@@ -42,11 +42,12 @@ class Game:
             pass
 
         self.rng = random.Random(seed)
+        self.diff_key = C.DEFAULT_DIFFICULTY
         self.board = Board()
-        self.combat = Combat(self.board, self.rng)
+        self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
 
         self.gold = C.START_GOLD
-        self.hp = C.CORE_MAX_HP
+        self.hp = self.combat.core_max_hp
         self.wave = 0
         self.wave_total = 15
 
@@ -66,6 +67,7 @@ class Game:
         self.debris = []
 
         self.running = True
+        self.diff_key = C.DEFAULT_DIFFICULTY
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
@@ -391,9 +393,10 @@ class Game:
         view.draw_background(w, self.board)
         view.draw_ground(w, self.board)
         view.draw_platform(w, self.board)
-        view.draw_base_hp(w, self.hp, C.CORE_MAX_HP)
+        view.draw_base_hp(w, self.hp, self.combat.core_max_hp)
         view.draw_blocks(w, self.board)
-        view.draw_core(w, self.board, self.hp / C.CORE_MAX_HP, self.combat.core_turrets)
+        view.draw_core(w, self.board, self.hp / self.combat.core_max_hp,
+                       self.combat.core_turrets)
 
         if self.piece is not None:
             view.draw_ghost(w, self.board, self.piece)
@@ -423,6 +426,7 @@ class Game:
             "gold": self.gold,
             "wave": self.combat.wave,
             "wave_total": C.WAVE_TOTAL,
+            "diff": C.DIFFICULTY[self.diff_key]["name"],
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
@@ -515,9 +519,9 @@ class Game:
     # ==================================================================
     def reset(self):
         self.board = Board()
-        self.combat = Combat(self.board, self.rng)
+        self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
         self.gold = C.START_GOLD
-        self.hp = C.CORE_MAX_HP
+        self.hp = self.combat.core_max_hp
         self.particles.clear()
         self.floaters.clear()
         self.debris.clear()
@@ -529,12 +533,21 @@ class Game:
         self.phase = "pick"
         self.roll_choices()
 
+    def cycle_difficulty(self, step):
+        i = C.DIFFICULTY_ORDER.index(self.diff_key)
+        self.diff_key = C.DIFFICULTY_ORDER[(i + step) % len(C.DIFFICULTY_ORDER)]
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
             elif event.type == pygame.KEYDOWN and self.scene == "title":
-                if event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+                if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                    step = -1 if event.key == pygame.K_LEFT else 1
+                    i = C.DIFFICULTY_ORDER.index(self.diff_key)
+                    self.diff_key = C.DIFFICULTY_ORDER[
+                        (i + step) % len(C.DIFFICULTY_ORDER)]
+                elif event.key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
                     self.start_game()
                 elif event.key == pygame.K_ESCAPE:
                     self.running = False
@@ -598,7 +611,7 @@ class Game:
                 self.handle_events()
                 if self.scene == "title":
                     self.title_t += dt
-                    view.draw_title(self.screen, self.title_t)
+                    view.draw_title(self.screen, self.title_t, self.diff_key)
                 else:
                     self.update(dt)
                     self.draw()
