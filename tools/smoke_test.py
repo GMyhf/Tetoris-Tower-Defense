@@ -241,9 +241,42 @@ def test_combat():
     pygame.quit()
 
 
+def test_input():
+    """把每个键都按一遍，确认不会抛异常（曾经 R 会让 draw 里引用未定义的 dt）。"""
+    print("\n=== 输入自检 ===")
+    from main import Game
+
+    g = Game(seed=3, sandbox=True)
+    keys = [pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_z,
+            pygame.K_r, pygame.K_SPACE, pygame.K_DOWN]
+    err = None
+    try:
+        for i in range(700):
+            pygame.event.post(pygame.event.Event(
+                pygame.KEYDOWN, {"key": keys[i % len(keys)], "mod": 0, "unicode": ""}))
+            g.handle_events()
+            g.update(1 / 60)
+            g.draw()
+    except Exception as exc:          # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        err = exc
+    check("按遍所有键（含 R 旋转）不崩溃", err is None, str(err))
+
+    # 单独验证一次旋转
+    game = Game(seed=5, sandbox=True)
+    before = game.piece.cells
+    ok = game.rotate(True)
+    check("R 键调用的 rotate() 能改变形状",
+          ok and game.piece.cells != before, f"rot={game.piece.rot}")
+
+    pygame.quit()
+
+
 if __name__ == "__main__":
     test_rules()
     test_render()
+    test_input()
     test_combat()
     print("\n=== 结论 ===")
     if FAILS:

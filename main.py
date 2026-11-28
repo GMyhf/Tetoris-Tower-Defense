@@ -25,6 +25,7 @@ from game.combat import Combat
 class Game:
     def __init__(self, seed=None, headless=False, sandbox=True):
         pygame.init()
+        view.reset_caches()      # pygame 重开后旧的字体/贴图缓存必须清掉
         self.headless = headless
         self.sandbox = sandbox   # 原型阶段默认沙盒：不扣金币，方便试手感
         self.screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT))
@@ -236,6 +237,9 @@ class Game:
         self.gold += self.combat.take_gold()
         self.hp = int(self.combat.hp)
 
+        if self.rot_flash > 0:
+            self.rot_flash = max(0.0, self.rot_flash - dt)
+
         if self.piece is not None:
             self.fall_timer += dt
             interval = C.SOFT_DROP_INTERVAL if self.soft_drop else C.FALL_INTERVAL
@@ -271,9 +275,6 @@ class Game:
         view.draw_blocks(self.screen, self.board)
         view.draw_structure_guides(self.screen, self.board)
         view.draw_core(self.screen, self.board, self.hp / C.CORE_MAX_HP)
-
-        if self.rot_flash > 0:
-            self.rot_flash = max(0.0, self.rot_flash - dt)
 
         if self.piece is not None:
             view.draw_ghost(self.screen, self.board, self.piece)

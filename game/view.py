@@ -38,6 +38,12 @@ def get_font(size, bold=False):
     return font
 
 
+def reset_caches():
+    """pygame.quit() 之后旧的字体/贴图对象会失效，重新初始化时必须清掉。"""
+    _FONT_CACHE.clear()
+    _sprite_cache.clear()
+
+
 def text(surf, s, pos, size=18, color=C.TEXT, bold=False, align="left"):
     img = get_font(size, bold).render(s, True, color)
     rect = img.get_rect()
