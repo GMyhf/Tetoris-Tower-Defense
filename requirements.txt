@@ -1,1 +1,2 @@
-pygame>=2.5
+﻿pygame>=2.5
+pymunk>=7.0

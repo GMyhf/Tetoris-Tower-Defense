@@ -86,19 +86,21 @@ def test_rules():
     check("重心偏出支撑区间左侧判定为倾倒",
           not b.is_stable([(16, 13), (17, 13), (18, 13)]))
 
-    # 8. 整体倾覆：每一块单独看都稳，但层层往外叠，整片重心偏出底座
+    # 8. 逐层受力：每一块单独看都稳，但整体歪到一边 → 托不住，塌
     b = Board()
-    for c in ((21, 19), (21, 18), (22, 18)):
-        b.blocks[c] = {"kind": "ranged", "center": (0, 0)}
-    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0)], 21, 17)
-    check("单块都稳但整体重心偏出底座 → 倾覆", (not ok) and reason == "倾覆", f"reason={reason}")
+    for c in ((20, 19), (20, 18), (21, 18)):
+        b.blocks[c] = {"kind": "ranged", "star": 1}
+    arm = [(21, 17), (22, 17), (23, 17), (24, 17), (25, 17)]
+    plan = b.collapse_plan(arm)
+    check("单块都稳但整体歪到一边 → 判定坍塌", bool(plan), f"plan={len(plan)}格")
 
-    # 9. 同样的结构，底座够宽 → 不倾覆
+    # 9. 同样的悬臂，下面一层也铺满 → 有支撑，不塌
     b = Board()
-    for c in ((21, 19), (22, 19), (23, 19), (21, 18), (22, 18)):
-        b.blocks[c] = {"kind": "ranged", "center": (0, 0)}
-    ok, reason = b.evaluate([(0, 0), (1, 0), (2, 0)], 21, 17)
-    check("底座足够宽时同样的结构不倾覆", ok, f"reason={reason}")
+    for x in range(20, 26):
+        b.blocks[(x, 19)] = {"kind": "ranged", "star": 1}
+        b.blocks[(x, 18)] = {"kind": "ranged", "star": 1}
+    plan = b.collapse_plan(arm)
+    check("下面有整层支撑时同样的悬臂不会塌", not plan, f"plan={plan}")
 
     # 10. 落位补偿：右臂架在核心左上角的 L 形，应当滑落而不是卡在半空
     b = Board()
@@ -140,11 +142,11 @@ def test_rules():
     r4 = b.simulate_landing(o, 22, 0, "heal")
     check("类型不同的方块不会合体", not r4.get("merge"), f"res={r4}")
 
-    # 14. 细高比限制：单列垒到 7 层就塌（底座宽 1，上限 6 倍）
+    # 14. 细高比限制：单列垒到 7 层以上就塌（底座宽 1，上限 6 倍）
     b = Board()
     solid_column(b, 16, 13, 19)
-    ok, reason = b.evaluate([(0, 0)], 16, 12)
-    check("细高比超限时判定翻倒", (not ok) and reason == "倾覆", f"reason={reason}")
+    check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, 12)])),
+          f"plan={b.collapse_plan([(16, 12)])}")
 
 
 def test_render():

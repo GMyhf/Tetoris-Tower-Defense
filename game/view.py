@@ -140,6 +140,19 @@ def draw_blocks(surf, board):
         _cell_unit(surf, rect, info["kind"], info.get("star", 1))
 
 
+def draw_debris(surf, debris):
+    """坍塌下来的格子：带旋转、带重力，飞出屏幕就没了。"""
+    for d in debris:
+        size = C.CELL - 2
+        img = pygame.Surface((size, size), pygame.SRCALPHA)
+        img.fill((*d["color"], 255))
+        pygame.draw.rect(img, (255, 255, 255, 120), img.get_rect(), 2)
+        if d["life"] < 0.6:
+            img.set_alpha(int(255 * max(0.0, d["life"]) / 0.6))
+        rot = pygame.transform.rotate(img, d["ang"])
+        surf.blit(rot, (d["x"] - rot.get_width() / 2, d["y"] - rot.get_height() / 2))
+
+
 def draw_structure_guides(surf, board):
     """把"重心"和"底座支撑带"画出来，让整体倾覆规则可见、可学。"""
     g = board.structure_guides()
@@ -255,6 +268,26 @@ def draw_ghost(surf, board, piece):
         layer.fill((60, 44, 10, 220))
         surf.blit(layer, badge.topleft)
         pygame.draw.rect(surf, (255, 205, 90), badge, width=1, border_radius=4)
+        surf.blit(img, (bx, by))
+
+    # 受力分析预警：放下去会让这一整块塌掉
+    collapse = res.get("collapse") or set()
+    if collapse:
+        for (x, y) in collapse:
+            rect = cell_rect(x, y, pad=2)
+            lay = pygame.Surface(rect.size, pygame.SRCALPHA)
+            lay.fill((255, 60, 60, 55))
+            surf.blit(lay, rect.topleft)
+            pygame.draw.rect(surf, (255, 90, 90), rect, 2, border_radius=3)
+        left = min(x for x, _ in collapse)
+        top = min(y for _, y in collapse)
+        img = get_font(16, True).render("会塌！", True, (255, 150, 150))
+        bx, by = left * C.CELL, top * C.CELL - 26
+        badge = pygame.Rect(bx - 4, by - 3, img.get_width() + 8, img.get_height() + 6)
+        layer = pygame.Surface(badge.size, pygame.SRCALPHA)
+        layer.fill((70, 14, 14, 225))
+        surf.blit(layer, badge.topleft)
+        pygame.draw.rect(surf, (230, 80, 80), badge, width=1, border_radius=4)
         surf.blit(img, (bx, by))
 
     # 会滑落时，画一个从当前列指向真实落点的箭头

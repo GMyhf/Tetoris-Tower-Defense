@@ -48,7 +48,9 @@ class Game:
         self.placed = 0
         self.shattered = 0
         self.merged = 0
+        self.lost = 0
         self.reasons = {}
+        self.debris = []
 
         self.running = True
         self.next_piece = pieces.random_piece(self.rng)
@@ -109,7 +111,10 @@ class Game:
         elif ok:
             self.board.place(p, p.x, p.y)
             self.placed += 1
-            if slid:
+            plan = res.get("collapse") or set()
+            if plan:
+                self._start_collapse(plan)
+            elif slid:
                 self._float("滑落", p, (255, 170, 60))
             elif not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
@@ -124,6 +129,48 @@ class Game:
 
         self.piece = None
         self._spawn()
+
+    # ==================================================================
+    # 坍塌
+    # ==================================================================
+    def _start_collapse(self, cells):
+        """把受力分析判定要塌的格子拆成落体，从结构里移除。"""
+        cells = set(cells)
+        if not cells:
+            return
+        self._show_toast(f"坍塌！{len(cells)} 格掉了")
+        cx = sum(x + 0.5 for x, _ in cells) / len(cells)
+
+        for (x, y) in cells:
+            info = self.board.blocks.pop((x, y), None)
+            kind = info["kind"] if info else "ranged"
+            px = (x + 0.5) * C.CELL
+            py = (y + 0.5) * C.CELL
+            # 朝远离重心的方向甩出去，看起来才像塌而不是垂直掉
+            push = (x + 0.5 - cx) * 55 + self.rng.uniform(-25, 25)
+            self.debris.append({
+                "x": px, "y": py,
+                "vx": push,
+                "vy": self.rng.uniform(-160, -30),
+                "ang": self.rng.uniform(0, 360),
+                "spin": self.rng.uniform(-360, 360),
+                "color": C.KIND_COLOR[kind],
+                "life": 2.4,
+                "max_life": 2.4,
+            })
+        self.lost += len(cells)
+
+    def _update_debris(self, dt):
+        alive = []
+        for d in self.debris:
+            d["life"] -= dt
+            d["vy"] += 1500 * dt
+            d["x"] += d["vx"] * dt
+            d["y"] += d["vy"] * dt
+            d["ang"] += d["spin"] * dt
+            if d["life"] > 0 and d["y"] < C.HEIGHT + 120:
+                alive.append(d)
+        self.debris = alive
 
     # ==================================================================
     # 特效
@@ -177,6 +224,8 @@ class Game:
             p["y"] += p["vy"] * dt
         self.particles = [p for p in self.particles if p["life"] > 0]
 
+        self._update_debris(dt)
+
         for f in self.floaters:
             f["life"] -= dt
             f["y"] -= 34 * dt
@@ -202,6 +251,7 @@ class Game:
             view.draw_piece(self.screen, self.piece)
 
         view.draw_effects(self.screen, self.particles, self.floaters)
+        view.draw_debris(self.screen, self.debris)
 
         view.draw_hud(self.screen, {
             "hp": self.hp,
@@ -213,7 +263,8 @@ class Game:
             "sandbox": self.sandbox,
         })
 
-        stats = f"已放置 {self.placed}   合体 {self.merged}   碎裂 {self.shattered}"
+        stats = (f"已放置 {self.placed}   合体 {self.merged}   "
+                 f"碎裂 {self.shattered}   坍塌损失 {self.lost}")
         if self.reasons:
             stats += "  (" + "  ".join(f"{k}{v}" for k, v in self.reasons.items()) + ")"
         view.text(self.screen, stats, (24, C.HEIGHT - 32), 15, C.TEXT_DIM)

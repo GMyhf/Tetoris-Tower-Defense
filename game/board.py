@@ -102,42 +102,55 @@ class Board:
         return [(x, y) for (x, y) in cells
                 if self.is_floor(x, y + 1) or (x, y + 1) in self.core]
 
-    def topple_check(self, extra_cells):
-        """模拟放上 extra_cells 之后，整片结构会不会整体翻倒。
+    # ------------------------------------------------------------------
+    # 结构受力分析：逐层判断会不会塌
+    # ------------------------------------------------------------------
+    def _support_with(self, x, y, blocks):
+        if not (0 <= x < C.COLS and 0 <= y < C.ROWS):
+            return False
+        return (self.is_floor(x, y) or (x, y) in self.core or (x, y) in blocks)
 
-        判据：把与地基连通的整组方块视为刚体，它的总重心必须落在
-        它与地面的接触带之内。这是单块判定抓不到的情形 ——
-        每块单独都稳，但层层叠起来整体重心偏出了底座。
+    def collapse_plan(self, extra_cells=()):
+        """逐层受力分析，返回"会塌下来的那部分格子"。
 
-        返回 (是否会翻倒, 细节 dict)。
+        做法：从最底层往上，每一层都把这层及其以上当成一个整体，
+        看它的重心有没有落在这层与下一层的接触带上。
+        一旦某一层托不住上方的重量，就从这一层断开 —— 上面整块塌掉。
+
+        和"只看总重心"的区别：这是**分层**的，所以能塌一半。
+        一根歪到右边的塔，可能只是上半截飞出去，底座还留着。
         """
-        if not C.TOPPLE_ENABLED or not extra_cells:
-            return False, {}
-
-        sim = dict(self.blocks)
+        blocks = dict(self.blocks)
         for c in extra_cells:
-            sim[c] = {"kind": "temp", "center": (0.0, 0.0)}
+            blocks[c] = {"kind": "tmp", "star": 1}
+        if not blocks:
+            return set()
 
-        comp = self._component(sim, extra_cells[0])
-        contacts = self._contacts(comp)
-        if not contacts:
-            return False, {}
+        rows = sorted({y for _, y in blocks}, reverse=True)
+        for y in rows:
+            above = {c for c in blocks if c[1] <= y}
+            contacts = [x for (x, yy) in above
+                        if yy == y and self._support_with(x, yy + 1, blocks)]
+            if not contacts:
+                return above                      # 整片悬空
+            lo = min(contacts) - C.COLLAPSE_MARGIN
+            hi = max(contacts) + 1 + C.COLLAPSE_MARGIN
+            com = sum(x + 0.5 for x, _ in above) / len(above)
+            if not (lo - 1e-9 <= com <= hi + 1e-9):
+                return above                      # 这一层托不住，上面塌
 
-        com_x = sum(x + 0.5 for x, _ in comp) / len(comp)
-        lo = min(x for x, _ in contacts)
-        hi = max(x for x, _ in contacts) + 1
-        info = {"com_x": com_x, "lo": lo, "hi": hi, "cells": comp}
+            # 细高比：这一层以上细得过分，也会断（按真实接触宽度算）
+            if C.SLENDERNESS_LIMIT:
+                h = max(yy for _, yy in above) - min(yy for _, yy in above) + 1
+                width = max(contacts) - min(contacts) + 1
+                if h > width * C.SLENDERNESS_LIMIT:
+                    return above
+        return set()
 
-        if not (lo - 1e-9 <= com_x <= hi + 1e-9):
-            return True, info
-
-        # 可选：细高比限制（默认关闭）。开启后，比底座高太多倍的塔判定为不稳。
-        if C.SLENDERNESS_LIMIT:
-            height = max(y for _, y in comp) - min(y for _, y in comp) + 1
-            if height > (hi - lo) * C.SLENDERNESS_LIMIT:
-                return True, info
-
-        return False, info
+    def topple_check(self, extra_cells):
+        """兼容旧调用：整片结构站不站得住。"""
+        cells = self.collapse_plan(extra_cells)
+        return bool(cells), {} if not cells else {"cells": cells}
 
     def structure_guides(self):
         """给渲染层用：当前结构的总重心与底座支撑带。"""
@@ -167,9 +180,6 @@ class Board:
             return False, "重叠"          # 正常不会发生，防御性判断
         if not self.is_stable(pts):
             return False, "倾倒"          # 单块重心落在支撑区间之外
-        topple, _ = self.topple_check(pts)
-        if topple:
-            return False, "倾覆"          # 整片结构重心偏出底座，整体翻倒
         return True, ""
 
     def evaluate(self, cells, ax, ay):
@@ -194,7 +204,10 @@ class Board:
 
             ok, reason = self.check_final(cells, x, y)
             if ok:
-                return {"x": x, "y": y, "ok": True, "reason": "", "slid": x != ax}
+                pts = [(x + dx, y + dy) for dx, dy in cells]
+                plan = self.collapse_plan(pts)
+                return {"x": x, "y": y, "ok": True, "reason": "", "slid": x != ax,
+                        "collapse": plan}
             if reason != "倾倒":
                 return {"x": x, "y": y, "ok": False, "reason": reason, "slid": x != ax}
 
