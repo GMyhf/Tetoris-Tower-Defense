@@ -17,3 +17,6 @@ desktop.ini
 *.log
 build/
 dist/
+
+# 外部参考素材（版权图，不进仓库）
+reference/
