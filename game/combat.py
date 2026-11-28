@@ -135,6 +135,8 @@ class Combat:
                 dist = math.hypot(tgt.x - cx, tgt.y - cy)
                 self.shells.append({
                     "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
+                    "x": cx, "y": cy, "vx": 0.0, "vy": 0.0,
+                    "mode": "aim",
                     "t": 0.0, "dur": max(0.35, dist / st["shell_speed"]),
                     "dmg": dmg, "splash": st["splash"], "target": tgt,
                 })
@@ -313,13 +315,14 @@ class Combat:
 
     def _catapult_impact(self, sh):
         """投石落地：对落点周围的怪造成范围伤害。"""
+        bx, by = sh["x"], sh["y"]
         for m in self.monsters:
             if not m.alive:
                 continue
-            if math.hypot(m.x - sh["tx"], m.y - sh["ty"]) <= sh["splash"]:
+            if math.hypot(m.x - bx, m.y - by) <= sh["splash"]:
                 m.hp -= sh["dmg"]
                 m.hit_flash = 0.12
-        self.blasts.append((sh["tx"], sh["ty"], 0.45, 0.45))
+        self.blasts.append((bx, by, 0.45, 0.45))
 
     def _collect_dead(self):
         alive = []
@@ -474,20 +477,40 @@ class Combat:
         # 投石车抛射物：追踪目标位置，落地时对周围造成范围伤害
         flying = []
         for sh in self.shells:
-            sh["t"] += dt
-            tgt = sh.get("target")
-            if tgt is not None:
-                if tgt.alive:
-                    # 目标还在走，落点跟着它走
-                    sh["tx"], sh["ty"] = tgt.x, tgt.y
+            if sh["mode"] == "aim":
+                sh["t"] += dt
+                tgt = sh.get("target")
+                k = min(1.0, sh["t"] / sh["dur"])
+
+                if tgt is not None and not tgt.alive:
+                    # 目标死了：不重定落点，保留**当前这一刻的速度**转成自由落体，
+                    # 这样弹道是连续的，不会突然折一个弯
+                    sh["x"] = sh["sx"] + (sh["tx"] - sh["sx"]) * k
+                    sh["y"] = (sh["sy"] + (sh["ty"] - sh["sy"]) * k
+                               - C.SHELL_ARC * k * (1 - k))
+                    sh["vx"] = (sh["tx"] - sh["sx"]) / sh["dur"]
+                    sh["vy"] = ((sh["ty"] - sh["sy"])
+                                - C.SHELL_ARC * (1 - 2 * k)) / sh["dur"]
+                    sh["mode"] = "fall"
                 else:
-                    # 目标飞在半空就死了 —— 石头不会凭空炸，继续落到地面上
-                    sh["tx"] = tgt.x
-                    sh["ty"] = 19.0
-            k = min(1.0, sh["t"] / sh["dur"])
-            if k >= 1.0:
-                self._catapult_impact(sh)
-                continue
+                    if tgt is not None:
+                        sh["tx"], sh["ty"] = tgt.x, tgt.y
+                    sh["x"] = sh["sx"] + (sh["tx"] - sh["sx"]) * k
+                    sh["y"] = (sh["sy"] + (sh["ty"] - sh["sy"]) * k
+                               - C.SHELL_ARC * k * (1 - k))
+                    if k >= 1.0:
+                        self._catapult_impact(sh)
+                        continue
+
+            if sh["mode"] == "fall":
+                sh["vy"] += C.SHELL_GRAVITY * dt
+                sh["x"] += sh["vx"] * dt
+                sh["y"] += sh["vy"] * dt
+                if sh["y"] >= C.GROUND_LINE:
+                    sh["y"] = C.GROUND_LINE
+                    self._catapult_impact(sh)
+                    continue
+
             flying.append(sh)
         self.shells = flying
 

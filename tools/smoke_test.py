@@ -1,4 +1,4 @@
-﻿"""无窗口自检：验证规则逻辑 + 生成截图。
+"""无窗口自检：验证规则逻辑 + 生成截图。
 
 用法：
     .venv\\Scripts\\python.exe tools\\smoke_test.py
@@ -347,6 +347,28 @@ def test_catapult():
             break
     check("飞行目标死后石头落到地面才爆",
           blast_y is not None and abs(blast_y - 19.0) < 0.01, f"blast_y={blast_y}")
+
+    # 目标死亡后弹道必须连续：不能"瞬移"到新落点（曾经会猛折一下）
+    b3 = Board()
+    b3.blocks[(19, 16)] = {"kind": "catapult", "star": 1, "pid": 0}
+    c3 = Combat(b3)
+    fly3 = Monster("fly", 26.0, 7.0)
+    c3.monsters = [fly3]
+    for _ in range(24):
+        c3.update(1 / 60)
+    sh3 = c3.shells[0]
+    fly3.hp = 0
+    fly3.alive = False
+    prev = (sh3["x"], sh3["y"])
+    jump = 0.0
+    for _ in range(200):
+        c3.update(1 / 60)
+        jump = max(jump, ((sh3["x"] - prev[0]) ** 2
+                          + (sh3["y"] - prev[1]) ** 2) ** 0.5)
+        prev = (sh3["x"], sh3["y"])
+        if c3.blasts:
+            break
+    check("目标死后弹道连续（无瞬移）", jump < 1.0, f"单帧最大位移={jump:.2f} 格")
 
 
 if __name__ == "__main__":

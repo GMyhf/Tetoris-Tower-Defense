@@ -503,9 +503,7 @@ def _monster_sprite(kind, flash=False, tint=None):
 def draw_shells(surf, shells, blasts):
     """投石车的抛射物（抛物线）和落点扬尘。"""
     for sh in shells:
-        k = min(1.0, sh["t"] / sh["dur"])
-        x = sh["sx"] + (sh["tx"] - sh["sx"]) * k
-        y = sh["sy"] + (sh["ty"] - sh["sy"]) * k - 1.8 * 4 * k * (1 - k)
+        x, y = sh["x"], sh["y"]
         px, py = x * C.CELL + C.CELL / 2, y * C.CELL + C.CELL / 2
         pygame.draw.circle(surf, (150, 146, 140), (int(px), int(py)), 5)
         pygame.draw.circle(surf, (235, 232, 226), (int(px) - 2, int(py) - 2), 2)
