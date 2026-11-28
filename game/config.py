@@ -122,6 +122,9 @@ RAGE_SPEED_MULT = 2.0
 START_GOLD = 200             # 开局启动资金
 DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
 CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍率算（不打折）
+# 消行奖励：伤害倍率 = (1 + A/k)^k，k = 累计消行次数。
+# 这正是 e 的定义式，随 k 递减收敛到 e^A —— 天然有上限，不会无限膨胀。
+CLEAR_MULT_A = 0.30
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 1000           # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）

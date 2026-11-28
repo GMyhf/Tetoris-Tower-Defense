@@ -1,4 +1,4 @@
-﻿"""战斗系统：塔、怪物、波次。
+"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -55,6 +55,7 @@ class Combat:
 
         self.monsters = []
         self.core_turrets = []   # 消行时被吸进核心的塔（不占格子，照常开火）
+        self.clears = 0          # 累计消行次数（决定全局伤害倍率）
         self.beams = []          # (x1, y1, x2, y2, life, color)
         self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
         self.shells = []         # 投石车的抛射物
@@ -105,6 +106,20 @@ class Combat:
         cand.sort(key=lambda t: t[0])
         return [m for _, m in cand[:limit]]
 
+    def register_clears(self, rows):
+        self.clears += rows
+
+    def damage_mult(self):
+        """消行奖励：(1 + A/k)^k，k = 累计消行次数。
+
+        这就是 e 的定义式 —— 每次多消一行带来的增量越来越小，
+        整体倍率收敛到 e^A（A=0.30 时约 1.35 倍），不会无限膨胀。
+        """
+        k = self.clears
+        if k <= 0:
+            return 1.0
+        return (1.0 + C.CLEAR_MULT_A / k) ** k
+
     def absorb(self, info):
         """消行时把那一行的塔吸进核心：不占格子，但继续输出。"""
         self.core_turrets.append({"kind": info["kind"],
@@ -135,6 +150,7 @@ class Combat:
         reach, cd, dmg = self._tower_stats(info)
         if info.get("absorbed"):
             dmg *= C.CORE_ABSORB_RATE      # 吸进核心后略微打折
+        dmg *= self.damage_mult()          # 消行带来的全局伤害加成
 
         if info["kind"] == "heal":
             if self.hp < C.CORE_MAX_HP:

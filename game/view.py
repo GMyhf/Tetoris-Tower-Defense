@@ -1188,7 +1188,12 @@ def draw_hud(surf, state):
             _baseline_text(surf, "本波状态", label_x, box.y + 130, 14, C.TEXT_DIM)
             _baseline_text(surf, "已清空", value_x, box.y + 130, 18, (120, 220, 150),
                            bold=True)
-        elif combat.state == "ready" and combat.wave == 0:
+        if getattr(combat, "clears", 0) > 0:
+            mult = combat.damage_mult()
+            _baseline_text(surf, f"消行 {combat.clears} · 伤害 ×{mult:.2f}",
+                           box.x + 16, box.bottom + 22, 14, (255, 210, 130))
+
+        if combat.state == "ready" and combat.wave == 0:
             _baseline_text(surf, "准备时间", label_x, box.y + 130, 14, C.TEXT_DIM)
             _baseline_text(surf, f"{max(0.0, combat.gap_timer):.0f}s", value_x,
                            box.y + 130, 18, (255, 210, 120), bold=True)
