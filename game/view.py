@@ -1,4 +1,4 @@
-"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -449,24 +449,24 @@ def _beam_ice(surf, p1, p2, color, k, t):
 
 
 def _beam_chain(surf, p1, p2, color, k, t):
-    """电磁：锯齿闪电，中途带两个分叉。"""
+    """电磁：一条干脆的闪电折线（不抖动、无分叉，形状每发固定）。"""
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    L = max(1.0, math.hypot(dx, dy))
+    nx, ny = -dy / L, dx / L                    # 法线方向
+    # 用两端坐标算一个固定种子：同一发闪电的锯齿形状不随帧变化
+    seed = p1[0] * 0.137 + p1[1] * 0.073 + p2[0] * 0.031 + p2[1] * 0.059
+    amp = min(16.0, L * 0.18)
     n = 5
     pts = [p1]
     for i in range(1, n):
         u = i / n
-        x = p1[0] + (p2[0] - p1[0]) * u
-        y = p1[1] + (p2[1] - p1[1]) * u
-        off = math.sin(t * 40 + i * 2.3) * 7
-        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
-        L = max(1.0, math.hypot(dx, dy))
-        pts.append((x + (-dy / L) * off, y + (dx / L) * off))
+        side = 1 if i % 2 else -1
+        jitter = 0.55 + 0.45 * abs(math.sin(seed + i * 1.7))
+        off = side * amp * jitter
+        pts.append((p1[0] + dx * u + nx * off, p1[1] + dy * u + ny * off))
     pts.append(p2)
-    pygame.draw.lines(surf, _dim(color, k), False, pts, 3)
-    pygame.draw.lines(surf, (255, 255, 240), False, pts, 1)
-    for i in range(1, n - 1, 2):
-        bx, by = pts[i]
-        pygame.draw.line(surf, _dim(color, k), (bx, by),
-                         (bx + math.sin(t * 30 + i) * 10, by - 9), 1)
+    pygame.draw.lines(surf, _dim(color, k), False, pts, 2)
+    pygame.draw.lines(surf, (255, 255, 236), False, pts, 1)
 
 
 def _beam_heal(surf, p1, p2, color, k, t):
@@ -722,7 +722,7 @@ def draw_monsters(surf, monsters, t=0.0):
 
         # 血条
         w = 64 if m.kind == "boss" else 26
-        ratio = max(0.0, m.hp / m.max_hp)
+        ratio = max(0.0, min(1.0, m.hp / m.max_hp))
         bar = pygame.Rect(px - w / 2, py - img.get_height() / 2 - 10, w, 5 if m.kind == "boss" else 4)
         pygame.draw.rect(surf, (50, 40, 46), bar)
         fill = bar.copy()
