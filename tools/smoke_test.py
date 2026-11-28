@@ -150,7 +150,19 @@ def test_rules():
     r5 = b.simulate_landing(o, 20, 0, "ranged")
     check("几块方块拼出来的轮廓不算合体", not r5.get("merge"), f"res={r5}")
 
-    # 14. 细高比限制：单列垒到 7 层以上就塌（底座宽 1，上限 6 倍）
+    # 15. 滑落左右横跳时不能返回假坐标（曾经会返回 y=0 并把锅甩给"越界"）
+    b = Board()
+    for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
+        for y in range(19, 19 - ((x - C.BUILD_X0) % 3 + 1), -1):
+            b.blocks[(x, y)] = {"kind": "ranged", "star": 1, "pid": x}
+    buggy = []
+    for name, variants in pieces.VARIANTS.items():
+        for cells in variants:
+            for ax in range(C.BUILD_X0, C.BUILD_X1 + 1):
+                r = b.simulate_landing(cells, ax, 0, "ranged")
+                if (not r["ok"]) and r["y"] == 0:
+                    buggy.append((name, ax))
+    check("滑落左右横跳不会返回假坐标", not buggy, f"{len(buggy)} 例")
     b = Board()
     solid_column(b, 16, 13, 19)
     check("细高比超限时判定坍塌", bool(b.collapse_plan([(16, 12)])),

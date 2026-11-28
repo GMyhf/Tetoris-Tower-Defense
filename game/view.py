@@ -269,7 +269,11 @@ def draw_ghost(surf, board, piece):
     """
     res = board.simulate_landing(piece.cells, piece.x, piece.y, piece.kind)
     ghost = piece.copy_at(res["x"], res["y"])
-    bad = set() if res["ok"] else set(ghost.pts())
+    if res["ok"]:
+        bad = set()
+    else:
+        # 只标真正站不住的那几格，而不是整块都打叉
+        bad = set(board.bad_cells(piece.cells, res["x"], res["y"])) or set(ghost.pts())
 
     color = C.KIND_COLOR[piece.kind]
     slid = res["slid"]

@@ -193,6 +193,9 @@ class Board:
         于是卡在半空被判定倾倒"这种反物理的情况 —— 现实中它会翻倒落地。
         """
         x = ax
+        x = ax
+        y = ay
+        visited = {ax}          # 记录滑过的列，防止来回横跳把循环跑满
         for _ in range(48):
             y = self.landing_y(cells, x, ay)
 
@@ -224,10 +227,16 @@ class Board:
             nx = x + step
             if any(not self.in_build(nx + dx) for dx, _ in cells):
                 return {"x": x, "y": y, "ok": False, "reason": "越界", "slid": True}
+            if nx in visited:
+                # 左右横跳：两边都站不住，判定倾倒（别再用假坐标兜底）
+                return {"x": x, "y": y, "ok": False, "reason": "倾倒",
+                        "slid": x != ax, "unstable": True}
+            visited.add(nx)
             x = nx
             ay = 0
 
-        return {"x": x, "y": 0, "ok": False, "reason": "越界", "slid": True}
+        return {"x": x, "y": y, "ok": False, "reason": "倾倒",
+                "slid": x != ax, "unstable": True}
 
     def bad_cells(self, cells, ax, ay):
         """预览用：返回"落位后会失败"的格子列表（用于画红叉）。"""
