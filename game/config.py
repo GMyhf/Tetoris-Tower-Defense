@@ -127,7 +127,7 @@ CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍�
 # 这正是 e 的定义式，随 k 递减收敛到 e^A —— 天然有上限，不会无限膨胀。
 CLEAR_MULT_A = 0.30         # e 式部分 (1 + A/k)^k
 CLEAR_MULT_B = 0.03         # 线性增长部分 (1 + B*k)，避免第 5 次以后停滞
-CLEAR_MULT_CAP = 2.6        # 总倍率上限
+CLEAR_MULT_CAP = 3.0        # 总倍率上限
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 1000           # 核心血量（普通难度）
 
