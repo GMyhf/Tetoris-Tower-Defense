@@ -1,4 +1,4 @@
-﻿"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
+"""渲染层：只负责把状态画到屏幕上，不含任何游戏规则。
 
 这样规则（board.py）和表现（view.py）完全分离，
 后面接怪物、塔的攻击时不会互相污染。
@@ -734,7 +734,7 @@ def draw_structure_guides(surf, board):
         pygame.draw.line(surf, C.BAD, (x, 0), (x, bottom), 3)
 
 
-def draw_core(surf, board, hp_ratio=1.0):
+def draw_core(surf, board, hp_ratio=1.0, absorbed=None):
     """基地核心：挂在平台下方，坐在大地上。"""
     cells = sorted(board.core)
     box = _mass_rect(cells)
@@ -752,6 +752,17 @@ def draw_core(surf, board, hp_ratio=1.0):
     pygame.draw.polygon(surf, (255, 252, 232), points)
     if hp_ratio < 0.35:
         pygame.draw.polygon(surf, (255, 90, 90), points, 3)
+
+    # 核心吸收的塔：底部一排小色点，按类型上色
+    if absorbed:
+        n = min(len(absorbed), 14)
+        dot_r = 3
+        span = min(box.width - 12, n * 8)
+        step = span / max(1, n) if n > 1 else 0
+        start = box.centerx - span / 2 + step / 2
+        for i in range(n):
+            col = C.KIND_COLOR[absorbed[i]["kind"]]
+            pygame.draw.circle(surf, col, (int(start + i * step), box.bottom - 5), dot_r)
 
 
 # ----------------------------------------------------------------------

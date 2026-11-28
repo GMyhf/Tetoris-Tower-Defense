@@ -1,4 +1,4 @@
-﻿"""战斗系统：塔、怪物、波次。
+"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -54,6 +54,7 @@ class Combat:
         self.rng = rng or random.Random()
 
         self.monsters = []
+        self.core_turrets = []   # 消行时被吸进核心的塔（不占格子，照常开火）
         self.beams = []          # (x1, y1, x2, y2, life, color)
         self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
         self.shells = []         # 投石车的抛射物
@@ -104,73 +105,91 @@ class Combat:
         cand.sort(key=lambda t: t[0])
         return [m for _, m in cand[:limit]]
 
+    def absorb(self, info):
+        """消行时把那一行的塔吸进核心：不占格子，但继续输出。"""
+        self.core_turrets.append({"kind": info["kind"],
+                                  "star": info.get("star", 1),
+                                  "cd": 0.0, "absorbed": True})
+
     def _tick_towers(self, dt):
         for (x, y), info in list(self.board.blocks.items()):
-            info["cd"] = info.get("cd", 0.0) - dt
-            if info["cd"] > 0:
-                continue
+            self._fire(info, x + 0.5, y + 0.5, dt)
 
-            st = C.TOWER[info["kind"]]
-            reach, cd, dmg = self._tower_stats(info)
-            cx, cy = x + 0.5, y + 0.5
+        # 核心吸收的塔：从核心中心开火
+        if self.core_turrets:
+            ccx = C.CORE_X + C.CORE_W / 2.0
+            ccy = C.CORE_Y + C.CORE_H / 2.0
+            for t in self.core_turrets:
+                self._fire(t, ccx, ccy, dt)
 
-            if info["kind"] == "heal":
-                if self.hp < C.CORE_MAX_HP:
-                    self.hp = min(C.CORE_MAX_HP, self.hp - dmg)
-                    info["cd"] = cd
-                    self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
-                continue
-
-            if info["kind"] == "tesla":
-                chain = self._tesla_chain(cx, cy, reach, st, dmg)
-                if chain:
-                    info["cd"] = cd
-                continue
-
-            if info["kind"] == "catapult":
-                t = self._targets_in_range(cx, cy, reach, 1)
-                if not t:
-                    continue
-                tgt = t[0]
-                dist = math.hypot(tgt.x - cx, tgt.y - cy)
-                self.shells.append({
-                    "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
-                    "x": cx, "y": cy, "vx": 0.0, "vy": 0.0,
-                    "mode": "aim",
-                    "t": 0.0, "dur": max(0.35, dist / st["shell_speed"]),
-                    "dmg": dmg, "splash": st["splash"], "target": tgt,
-                })
-                info["cd"] = cd
-                continue
-
-            targets = self._targets_in_range(cx, cy, reach, st.get("targets", 1))
-            if not targets:
-                continue
-
-            for t in targets:
-                t.hp -= dmg * self._damage_mult(t, info["kind"])
-                t.hit_flash = 0.12
-                if info["kind"] == "flamer":
-                    t.burn_t = max(t.burn_t, st["burn_time"])
-                    t.burn_dps = max(t.burn_dps, st["burn_dps"])
-                elif info["kind"] == "frost":
-                    t.slow_t = max(t.slow_t, st["slow_time"])
-                    t.slow_f = min(t.slow_f, st["slow"])
-
-            if info["kind"] == "sniper":
-                color, life = (236, 214, 255), 0.16
-            elif info["kind"] == "shotgun":
-                color, life = (255, 196, 110), 0.10
-            elif info["kind"] == "flamer":
-                color, life = (255, 130, 60), 0.14
-            elif info["kind"] == "frost":
-                color, life = (140, 230, 255), 0.14
-            else:
-                color, life = (150, 210, 255), 0.09
-            for t in targets:
-                self.beams.append((cx, cy, t.x, t.y, life, color))
-            info["cd"] = cd
         self._collect_dead()
+
+    def _fire(self, info, cx, cy, dt):
+        info["cd"] = info.get("cd", 0.0) - dt
+        if info["cd"] > 0:
+            return
+
+        st = C.TOWER[info["kind"]]
+        reach, cd, dmg = self._tower_stats(info)
+        if info.get("absorbed"):
+            dmg *= C.CORE_ABSORB_RATE      # 吸进核心后略微打折
+
+        if info["kind"] == "heal":
+            if self.hp < C.CORE_MAX_HP:
+                self.hp = min(C.CORE_MAX_HP, self.hp - dmg)
+                info["cd"] = cd
+                self.beams.append((cx, cy, cx, cy - 0.6, 0.25, (120, 240, 160)))
+            return
+
+        if info["kind"] == "tesla":
+            chain = self._tesla_chain(cx, cy, reach, st, dmg)
+            if chain:
+                info["cd"] = cd
+            return
+
+        if info["kind"] == "catapult":
+            t = self._targets_in_range(cx, cy, reach, 1)
+            if not t:
+                return
+            tgt = t[0]
+            dist = math.hypot(tgt.x - cx, tgt.y - cy)
+            self.shells.append({
+                "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
+                "x": cx, "y": cy, "vx": 0.0, "vy": 0.0,
+                "mode": "aim",
+                "t": 0.0, "dur": max(0.35, dist / st["shell_speed"]),
+                "dmg": dmg, "splash": st["splash"], "target": tgt,
+            })
+            info["cd"] = cd
+            return
+
+        targets = self._targets_in_range(cx, cy, reach, st.get("targets", 1))
+        if not targets:
+            return
+
+        for t in targets:
+            t.hp -= dmg * self._damage_mult(t, info["kind"])
+            t.hit_flash = 0.12
+            if info["kind"] == "flamer":
+                t.burn_t = max(t.burn_t, st["burn_time"])
+                t.burn_dps = max(t.burn_dps, st["burn_dps"])
+            elif info["kind"] == "frost":
+                t.slow_t = max(t.slow_t, st["slow_time"])
+                t.slow_f = min(t.slow_f, st["slow"])
+
+        if info["kind"] == "sniper":
+            color, life = (236, 214, 255), 0.16
+        elif info["kind"] == "shotgun":
+            color, life = (255, 196, 110), 0.10
+        elif info["kind"] == "flamer":
+            color, life = (255, 130, 60), 0.14
+        elif info["kind"] == "frost":
+            color, life = (140, 230, 255), 0.14
+        else:
+            color, life = (150, 210, 255), 0.09
+        for t in targets:
+            self.beams.append((cx, cy, t.x, t.y, life, color))
+        info["cd"] = cd
 
     def _summon_kind(self, i):
         """Boss 召唤什么：早期只叫地面怪，后期混编装甲和飞行。"""

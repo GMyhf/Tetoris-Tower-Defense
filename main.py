@@ -232,6 +232,7 @@ class Game:
             self.placed += 1
             if not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
+            self._resolve_lines()
         else:
             self.shattered += 1
             self.reasons[reason] = self.reasons.get(reason, 0) + 1
@@ -246,6 +247,25 @@ class Game:
         self.phase = "pick"
         # 只刷新刚买走的那一格，另外两格留着 —— 方便玩家攒形状凑合体
         self.refresh_choice(getattr(self, "last_bought", 0))
+
+    def _resolve_lines(self):
+        """消行：整行填满就清空，那一行的塔全部吸进核心（不占格子、火力保留）。"""
+        cleared, rows = self.board.clear_rows()
+        if not rows:
+            return
+        for (_, _, info) in cleared:
+            self.combat.absorb(info)
+        self._show_toast(f"消行 ×{rows}！{len(cleared)} 座塔并入核心")
+        cx = (C.PLATFORM_X0 + C.PLATFORM_X1 + 1) / 2.0
+        self.floaters.append({
+            "text": f"消行 ×{rows}",
+            "x": int(cx * C.CELL),
+            "y": int((C.PLATFORM_ROW - 6) * C.CELL),
+            "life": 1.6,
+            "max_life": 1.6,
+            "color": (255, 226, 120),
+            "size": 30,
+        })
 
     # ==================================================================
     # 坍塌
@@ -394,7 +414,7 @@ class Game:
         view.draw_platform(w, self.board)
         view.draw_base_hp(w, self.hp, C.CORE_MAX_HP)
         view.draw_blocks(w, self.board)
-        view.draw_core(w, self.board, self.hp / C.CORE_MAX_HP)
+        view.draw_core(w, self.board, self.hp / C.CORE_MAX_HP, self.combat.core_turrets)
 
         if self.piece is not None:
             view.draw_ghost(w, self.board, self.piece)

@@ -170,6 +170,36 @@ class Board:
                 "lo": min(x for x, _ in contacts),
                 "hi": max(x for x, _ in contacts) + 1}
 
+    def full_rows(self):
+        """整行填满（平台宽度内每一列都有方块）的行号。"""
+        out = []
+        for y in range(C.PLATFORM_ROW):
+            if all((x, y) in self.blocks
+                   for x in range(C.PLATFORM_X0, C.PLATFORM_X1 + 1)):
+                out.append(y)
+        return out
+
+    def clear_rows(self):
+        """消行：删掉填满的整行，再把上方的方块整体下移相应的行数。
+
+        返回 (被清掉的 [(x, y, info), ...], 行数)。
+        """
+        rows = self.full_rows()
+        if not rows:
+            return [], 0
+        cleared = []
+        for y in rows:
+            for x in range(C.BUILD_X0, C.BUILD_X1 + 1):
+                info = self.blocks.pop((x, y), None)
+                if info:
+                    cleared.append((x, y, info))
+        shifted = {}
+        for (x, y), info in self.blocks.items():
+            drop = sum(1 for r in rows if r > y)   # 下方消掉几行就下移几格
+            shifted[(x, y + drop)] = info
+        self.blocks = shifted
+        return cleared, len(rows)
+
     def base_contacts(self, extra_cells=()):
         """结构"踩"在平台上的那些格子的 x 坐标。"""
         cells = set(self.blocks) | set(extra_cells)
