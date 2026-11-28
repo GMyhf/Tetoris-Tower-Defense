@@ -8,6 +8,7 @@
 COLS, ROWS = 40, 30          # 世界列数 / 总行数（比窗口高，留给塔往上长）
 VIEW_ROWS = 22               # 相机默认显示多少行（1.0 倍视野）
 CAMERA_HEADROOM = 5          # 塔顶之上始终保留的空行数
+CAMERA_STEPS = (22, 26, 30)  # 相机只有这三档视野（行数），跨过阈值才切档
 CELL = 32                    # 单元格像素
 WIDTH = COLS * CELL
 WORLD_H = ROWS * CELL        # 世界总像素高

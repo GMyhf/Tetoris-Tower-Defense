@@ -129,7 +129,7 @@ class Game:
         for (_, y) in self.board.blocks:
             if y < top:
                 top = y
-        return max(0, min(top - 6, C.ROWS - C.VIEW_ROWS - 1))
+        return max(0, min(top - 4, self.visible_top_row()))
 
     def confirm_choice(self, index=0):
         """确认选择：把选中的方块拿到手里开始下落。数字键 1/2/3 各对应一张。"""
@@ -417,19 +417,26 @@ class Game:
     # 相机：世界比窗口高，塔垒高了就缩视野，让上方始终留出部署空间
     # ------------------------------------------------------------------
     def _update_camera(self):
+        """相机只有三档视野：塔顶没有逼近画面顶部就完全不缩放。
+
+        阈值 = 当前档位下"最上面那一行"再往上留 CAMERA_HEADROOM 行；
+        塔顶越过它才切到下一档，所以平时放方块画面是**不动**的。
+        """
         top = C.PLATFORM_ROW - 1
         for (_, y) in self.board.blocks:
             if y < top:
                 top = y
-        if self.piece is not None and self.piece.y < top:
-            top = self.piece.y
+        # 注意：不算正在下落的方块，否则每放一块镜头都会抖一下
+        target = C.CAMERA_STEPS[-1]
+        for rows in C.CAMERA_STEPS:
+            if top >= C.ROWS - rows + C.CAMERA_HEADROOM:
+                target = rows
+                break
 
-        need = C.ROWS - (top - C.CAMERA_HEADROOM)      # 至少要显示这么多行
-        target = max(C.VIEW_ROWS, min(C.ROWS, need))
-        # 平滑过渡，别让镜头一跳一跳的
-        self.cam_rows += (target - self.cam_rows) * min(1.0, self.dt_last * 6.0)
+        # 切档时用一小段动画过渡，别硬跳
+        self.cam_rows += (target - self.cam_rows) * min(1.0, self.dt_last * 7.0)
         if abs(target - self.cam_rows) < 0.05:
-            self.cam_rows = target
+            self.cam_rows = float(target)
 
     def _camera(self):
         """返回 (源矩形, 缩放比)。画面永远贴着世界底部，所以地面对齐窗口底边。"""
