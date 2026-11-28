@@ -121,7 +121,7 @@ RAGE_SPEED_MULT = 2.0
 # ---------------- 规则数值 ----------------
 START_GOLD = 200             # 开局启动资金
 DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
-CORE_ABSORB_RATE = 0.7       # 消行时被核心吸收的塔，输出按这个比例算
+CORE_ABSORB_RATE = 1.0       # 消行时被核心吸收的塔，输出按原倍率算（不打折）
 MERGE_BIAS_CELLS = 120       # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
