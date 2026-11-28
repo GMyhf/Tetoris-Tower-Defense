@@ -184,6 +184,14 @@ class Board:
         x = ax
         for _ in range(48):
             y = self.landing_y(cells, x, ay)
+
+            # 合体优先：方块正好完全覆盖在已有方块上时，它不会占位置，
+            # 而是让下方那组格子升星。所以不需要做稳定性判定。
+            merged = self.merge_target(cells, x, y) if y <= C.GROUND_ROW else None
+            if merged:
+                return {"x": x, "y": y, "ok": True, "reason": "",
+                        "slid": x != ax, "merge": merged}
+
             ok, reason = self.check_final(cells, x, y)
             if ok:
                 return {"x": x, "y": y, "ok": True, "reason": "", "slid": x != ax}
@@ -226,9 +234,34 @@ class Board:
     # 写入
     # ------------------------------------------------------------------
     def place(self, piece, ax, ay):
-        center = piece.center_at(ax, ay)
+        """放置方块：每一格各自成为一个独立单位（塔）。"""
         for (x, y) in piece.pts_at(ax, ay):
-            self.blocks[(x, y)] = {"kind": piece.kind, "center": center}
+            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1}
+
+    def merge_target(self, cells, ax, ay):
+        """合体判定：方块如果正好"完全叠合"在同样形状的方块上，就能合体升级。
+
+        判据：设方块高度为 h，整块每一格在它正下方 h 格处都有已有方块
+        —— 说明下面那组格子的轮廓与方块本身形状、朝向完全一致。
+        合体时方块消失，被覆盖的每一格全部升星。
+        """
+        h = max(dy for _, dy in cells) + 1
+        below = []
+        for dx, dy in cells:
+            t = (ax + dx, ay + dy + h)
+            if t not in self.blocks:
+                return None
+            below.append(t)
+        if any(self.blocks[b]["star"] >= C.STAR_MAX for b in below):
+            return None
+        return below
+
+    def upgrade(self, cells):
+        """被合体覆盖的格子全部升星。"""
+        for c in cells:
+            info = self.blocks.get(c)
+            if info:
+                info["star"] = min(C.STAR_MAX, info["star"] + 1)
 
     def count(self):
         return len(self.blocks)

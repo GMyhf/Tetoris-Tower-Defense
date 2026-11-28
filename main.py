@@ -47,6 +47,7 @@ class Game:
         # 统计（原型阶段用来肉眼验证规则是否正确）
         self.placed = 0
         self.shattered = 0
+        self.merged = 0
         self.reasons = {}
 
         self.running = True
@@ -90,16 +91,22 @@ class Game:
 
     def _settle(self):
         p = self.piece
-        # 真·落位：可能因为重心失衡而滑落到相邻列
+        # 真·落位：可能因为重心失衡而滑落到相邻列，也可能正好合体
         res = self.board.simulate_landing(p.cells, p.x, p.y)
         ok, reason = res["ok"], res["reason"]
         slid = res["slid"]
+        merge = res.get("merge")
         p.x, p.y = res["x"], res["y"]
         cost = C.COST[p.kind]
         if not self.sandbox:
             self.gold -= cost
 
-        if ok:
+        if ok and merge:
+            # 合体：方块本身不占位置，下方被完全覆盖的那组格子全体升星
+            self.board.upgrade(merge)
+            self.merged += 1
+            self._float("合体 +1★", p, (255, 205, 90))
+        elif ok:
             self.board.place(p, p.x, p.y)
             self.placed += 1
             if slid:
@@ -206,7 +213,7 @@ class Game:
             "sandbox": self.sandbox,
         })
 
-        stats = f"已放置 {self.placed}   碎裂 {self.shattered}"
+        stats = f"已放置 {self.placed}   合体 {self.merged}   碎裂 {self.shattered}"
         if self.reasons:
             stats += "  (" + "  ".join(f"{k}{v}" for k, v in self.reasons.items()) + ")"
         view.text(self.screen, stats, (24, C.HEIGHT - 32), 15, C.TEXT_DIM)

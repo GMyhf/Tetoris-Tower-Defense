@@ -45,8 +45,8 @@ def test_rules():
 
     # 1. 竖直 I 落在单根柱子上 → 稳定
     b = Board()
-    solid_column(b, 16, 17, 19)
-    check("单柱承接竖直 I 判定为稳定", b.evaluate([(0, 0), (0, 1), (0, 2), (0, 3)], 16, 13)[0])
+    solid_column(b, 16, 18, 19)
+    check("单柱承接竖直 I 判定为稳定", b.evaluate([(0, 0), (0, 1), (0, 2), (0, 3)], 16, 14)[0])
 
     # 2. 横 I 只有最左一格有支撑 → 重心偏出，判定倾倒
     b = Board()
@@ -112,6 +112,32 @@ def test_rules():
     res = b.simulate_landing([(0, 0), (1, 0), (2, 0), (3, 0)], 26, 0)
     check("滑不出建造区时仍然判定失败", (not res["ok"]) and res["reason"] == "越界",
           f"res={res}")
+
+    # 12. 合体：同形状同朝向完全叠合 → 下方整组格子升星
+    b = Board()
+    o = ((0, 0), (1, 0), (0, 1), (1, 1))
+    r1 = b.simulate_landing(o, 22, 0)
+    check("O 块正常落地（不应误判合体）", r1["ok"] and not r1.get("merge"), f"res={r1}")
+    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
+    r2 = b.simulate_landing(o, 22, 0)
+    check("同形状方块叠在上面会触发合体", bool(r2.get("merge")), f"res={r2}")
+    if r2.get("merge"):
+        b.upgrade(r2["merge"])
+        check("合体后被覆盖的格子全部升星",
+              all(b.blocks[c]["star"] == 2 for c in r2["merge"]))
+
+    # 13. 形状不同的方块叠上去不该合体
+    b = Board()
+    r1 = b.simulate_landing(o, 22, 0)
+    b.place(pieces.Piece("O", o, "ranged"), r1["x"], r1["y"])
+    r3 = b.simulate_landing(((0, 0), (0, 1), (0, 2), (0, 3)), 22, 0)
+    check("形状不同的方块不会合体", not r3.get("merge"), f"res={r3}")
+
+    # 14. 细高比限制：单列垒到 7 层就塌（底座宽 1，上限 6 倍）
+    b = Board()
+    solid_column(b, 16, 13, 19)
+    ok, reason = b.evaluate([(0, 0)], 16, 12)
+    check("细高比超限时判定翻倒", (not ok) and reason == "倾覆", f"reason={reason}")
 
 
 def test_render():

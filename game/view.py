@@ -114,22 +114,30 @@ def draw_ground(surf, board):
     pygame.draw.rect(surf, C.GROUND_DARK, under)
 
 
+def _cell_unit(surf, rect, kind, star):
+    """每个格子里画一个独立单位的小图标 —— 一格就是一个塔。"""
+    cx, cy = rect.center
+    ink = (250, 252, 255)
+    if kind == "ranged":
+        pygame.draw.polygon(surf, ink, [(cx - 5, cy - 5), (cx + 6, cy), (cx - 5, cy + 5)])
+    elif kind == "melee":
+        pygame.draw.circle(surf, ink, (cx, cy), 5, 2)
+    else:
+        pygame.draw.line(surf, ink, (cx - 5, cy), (cx + 5, cy), 2)
+        pygame.draw.line(surf, ink, (cx, cy - 5), (cx, cy + 5), 2)
+
+    if star > 1:
+        img = get_font(12, True).render(str(star), True, (255, 232, 120))
+        surf.blit(img, (rect.right - img.get_width() - 3,
+                        rect.bottom - img.get_height() - 1))
+
+
 def draw_blocks(surf, board):
     for (x, y), info in board.blocks.items():
         color = C.KIND_COLOR[info["kind"]]
-        _block_face(surf, cell_rect(x, y), color)
-
-    # 塔的安装点：同一块方块共用一个中心，只画一次
-    drawn = set()
-    for (x, y), info in board.blocks.items():
-        center = info["center"]
-        if center in drawn:
-            continue
-        drawn.add(center)
-        cx = int(center[0] * C.CELL)
-        cy = int(center[1] * C.CELL)
-        pygame.draw.circle(surf, (255, 255, 255), (cx, cy), 4)
-        pygame.draw.circle(surf, C.KIND_COLOR[info["kind"]], (cx, cy), 2)
+        rect = cell_rect(x, y)
+        _block_face(surf, rect, color)
+        _cell_unit(surf, rect, info["kind"], info.get("star", 1))
 
 
 def draw_structure_guides(surf, board):
@@ -147,9 +155,10 @@ def draw_structure_guides(surf, board):
     layer.fill((240, 160, 60, 190))
     surf.blit(layer, band.topleft)
 
-    # 总重心：一条黄色虚线
+    # 总重心：一条黄色虚线（只画在结构上方，避免和格子里的单位图标打架）
     x = int(g["com_x"] * C.CELL)
-    bottom = C.GROUND_ROW * C.CELL
+    top_row = min(y for _, y in board.blocks)
+    bottom = max(12, top_row * C.CELL - 6)
     y = 0
     while y < bottom:
         pygame.draw.line(surf, (255, 214, 80), (x, y), (x, min(y + 12, bottom)), 2)
@@ -204,19 +213,49 @@ def draw_ghost(surf, board, piece):
 
     color = C.KIND_COLOR[piece.kind]
     slid = res["slid"]
+    merge = res.get("merge")
 
     for (x, y) in ghost.pts():
         rect = cell_rect(x, y, pad=2)
         layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-        fill = (110, 24, 24, 175) if (x, y) in bad else (*color, 90)
+        if (x, y) in bad:
+            fill = (110, 24, 24, 175)
+        elif merge:
+            fill = (255, 210, 90, 70)
+        else:
+            fill = (*color, 90)
         layer.fill(fill)
         surf.blit(layer, rect.topleft)
-        edge = C.BAD if (x, y) in bad else ((255, 170, 60) if slid else C.GHOST)
-        pygame.draw.rect(surf, edge, rect, width=1 if not slid else 2, border_radius=3)
+
+        if (x, y) in bad:
+            edge = C.BAD
+        elif merge:
+            edge = (255, 220, 120)
+        elif slid:
+            edge = (255, 170, 60)
+        else:
+            edge = C.GHOST
+        pygame.draw.rect(surf, edge, rect, width=2 if (slid or merge) else 1, border_radius=3)
 
         if (x, y) in bad:
             pygame.draw.line(surf, C.BAD, rect.topleft, rect.bottomright, 3)
             pygame.draw.line(surf, C.BAD, rect.topright, rect.bottomleft, 3)
+
+    # 合体预览：把将被覆盖的那组格子圈成金色
+    if merge:
+        for (x, y) in merge:
+            pygame.draw.rect(surf, (255, 215, 100), cell_rect(x, y, pad=1),
+                             width=3, border_radius=4)
+        left = min(x for x, _ in merge)
+        top = min(y for _, y in merge)
+        img = get_font(16, True).render("合体！", True, (255, 232, 140))
+        bx, by = left * C.CELL, top * C.CELL - 26
+        badge = pygame.Rect(bx - 4, by - 3, img.get_width() + 8, img.get_height() + 6)
+        layer = pygame.Surface(badge.size, pygame.SRCALPHA)
+        layer.fill((60, 44, 10, 220))
+        surf.blit(layer, badge.topleft)
+        pygame.draw.rect(surf, (255, 205, 90), badge, width=1, border_radius=4)
+        surf.blit(img, (bx, by))
 
     # 会滑落时，画一个从当前列指向真实落点的箭头
     if slid and res["x"] != piece.x:

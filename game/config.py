@@ -10,8 +10,20 @@ CELL = 32                    # 单元格像素
 WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
 
 GROUND_ROW = 20                              # 地面所在行（实体，不可破坏）
-BUILD_X0, BUILD_X1 = 12, 27                  # 建造区横向范围（含端点，共 16 列）
+BUILD_X0, BUILD_X1 = 15, 24                  # 建造区横向范围（含端点，共 10 列）
 CORE_X, CORE_Y, CORE_W, CORE_H = 19, 18, 2, 2  # 基地核心 2x2
+
+# ---------------- 塔（每格一个） ----------------
+# 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
+TOWER = {
+    "ranged": {"range": 7.0, "cooldown": 1.05, "damage": 6},
+    "melee":  {"range": 2.2, "cooldown": 1.30, "damage": 15},
+    "heal":   {"range": 0.0, "cooldown": 3.00, "damage": -4},   # damage 为负 = 治疗核心
+}
+
+STAR_MAX = 5                 # 星级上限
+STAR_COOLDOWN_RATE = 0.85    # 每升一星，冷却 ×0.85（射速提升）
+STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
 
 # ---------------- 规则数值 ----------------
 START_GOLD = 200             # 开局启动资金
@@ -29,10 +41,9 @@ SOFT_DROP_INTERVAL = 0.045
 # 整体倾覆判定开关：把整片结构当刚体，重心必须落在底座接触带内
 TOPPLE_ENABLED = True
 
-# 可选：细高比限制。高度 > 底座宽度 × N 时判定不稳。
-# 0 表示关闭（纯刚体模型下，完全对齐的单列塔在现实中确实立得住）。
-# 想要"细高必倒"的观感，把它改成 6 左右。
-SLENDERNESS_LIMIT = 0
+# 细高比限制：高度 > 底座宽度 × N 时判定不稳。
+# 0 表示关闭。场地收窄后开启，让"垒得太细太高就会塌"真正成立。
+SLENDERNESS_LIMIT = 6
 
 # ---------------- 配色 ----------------
 BG = (16, 18, 26)
