@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -592,17 +592,26 @@ class Game:
         self.scene = "game"
 
     def run(self):
-        while self.running:
-            dt = self.clock.tick(60) / 1000.0
-            self.handle_events()
-            if self.scene == "title":
-                self.title_t += dt
-                view.draw_title(self.screen, self.title_t)
-            else:
-                self.update(dt)
-                self.draw()
-            pygame.display.flip()
-        pygame.quit()
+        try:
+            while self.running:
+                dt = self.clock.tick(60) / 1000.0
+                self.handle_events()
+                if self.scene == "title":
+                    self.title_t += dt
+                    view.draw_title(self.screen, self.title_t)
+                else:
+                    self.update(dt)
+                    self.draw()
+                pygame.display.flip()
+        except Exception:
+            # pythonw 没有控制台，异常必须落到文件里，否则就是"闪退"查不了
+            import traceback
+            with open("crash.log", "w", encoding="utf-8") as f:
+                f.write(traceback.format_exc())
+            traceback.print_exc()
+            raise
+        finally:
+            pygame.quit()
 
 
 def main():
