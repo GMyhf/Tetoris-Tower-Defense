@@ -17,8 +17,8 @@ HEIGHT = VIEW_ROWS * CELL    # 窗口高（= 1.0 倍时可见的部分）
 GROUND_ROW = 32                              # 地面所在行（实体，不可破坏）
 PLATFORM_ROW = 29                            # 悬空部署平台所在行（方块垒在它上面）
 MARCH_ROW = GROUND_ROW - 1                   # 地面怪行走的那一行（y = 31）
-BUILD_X0, BUILD_X1 = 15, 24                  # 建造区横向范围（含端点，共 10 列）
-CORE_X, CORE_Y, CORE_W, CORE_H = 19, 30, 2, 2  # 基地核心：贴着平台下沿，坐在地面上
+BUILD_X0, BUILD_X1 = 14, 26                  # 建造区横向范围（含端点，共 13 列，奇数便于对称）
+CORE_X, CORE_Y, CORE_W, CORE_H = 19, 30, 3, 2  # 基地核心：3×2，居中挂在平台下方
 
 # ---------------- 塔（每格一个） ----------------
 # 参考《物理方块塔防》：每一格都是一个独立单位，方块形状 = 火力布局
@@ -92,9 +92,9 @@ WAVE_TOTAL = 20
 BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
 BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
 WAVE_BASE_COUNT = 6
-WAVE_COUNT_STEP = 3
-WAVE_HP_STEP = 0.30        # 每波线性加成
-WAVE_HP_QUAD = 0.065       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
+WAVE_COUNT_STEP = 4
+WAVE_HP_STEP = 0.40        # 每波线性加成
+WAVE_HP_QUAD = 0.115       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 8.0               # 波次间隔秒数（每两波之间的准备时间）
 WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）
@@ -120,7 +120,7 @@ RAGE_SPEED_MULT = 2.0
 # ---------------- 规则数值 ----------------
 START_GOLD = 200             # 开局启动资金
 DEMOLISH_REFUND = 0.6        # 拆除方块返还的金币比例
-MERGE_BIAS_CELLS = 70        # 场上方块超过这个数，商店保底给一个能合体的
+MERGE_BIAS_CELLS = 95        # 场上方块超过这个数，商店保底给一个能合体的
 CORE_MAX_HP = 100            # 核心血量
 LOGIC_TPS = 10               # 逻辑 tick 频率（与渲染帧率解耦）
 
