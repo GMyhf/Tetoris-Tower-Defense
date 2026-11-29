@@ -9,12 +9,19 @@
 """
 import array
 import math
+import os
 import threading
 
 import pygame
 
 SR = 44100
 MUSIC_VOLUME = 0.42
+# 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
+# 不存在就退回程序合成的芯片曲。
+FILE_TRACKS = {
+    "battle": os.path.join("music_user", "bgm_battle.wav"),
+    "boss": os.path.join("music_user", "bgm_boss.wav"),
+}
 TAIL = 0.30
 
 _SEMI = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7,
@@ -252,6 +259,7 @@ _loading = set()
 _lock = threading.Lock()
 _muted = False
 _vol = MUSIC_VOLUME
+_file_volume = 0.55
 
 
 def _load(name):
@@ -296,12 +304,36 @@ def _play_now(name):
             _channels.pop(k, None)
 
 
+def _play_file(path):
+    """流式播放音频文件（不占内存）。"""
+    try:
+        pygame.mixer.music.load(path)
+        pygame.mixer.music.set_volume(0.0 if _muted else _file_volume)
+        pygame.mixer.music.play(-1)
+        return True
+    except Exception:
+        return False
+
+
 def set_track(name):
-    """切换曲目（battle / boss）。首次切换时后台渲染。"""
+    """切换曲目（battle / boss）。有成品文件就播文件，否则渲染芯片曲。"""
     global _current
     if _current == name:
         return
     _current = name
+
+    path = FILE_TRACKS.get(name)
+    if path and os.path.exists(path):
+        for c in _channels.values():
+            if c is not None:
+                try:
+                    c.fadeout(300)
+                except Exception:
+                    pass
+        _channels.clear()
+        if _play_file(path):
+            return
+
     if name in _sounds:
         _play_now(name)
     else:
@@ -315,6 +347,10 @@ def start():
 def set_muted(flag):
     global _muted
     _muted = flag
+    try:
+        pygame.mixer.music.set_volume(0.0 if flag else _file_volume)
+    except Exception:
+        pass
     for c in _channels.values():
         if c is not None:
             try:
@@ -324,8 +360,13 @@ def set_muted(flag):
 
 
 def set_volume(v):
-    global _vol
+    global _vol, _file_volume
     _vol = v
+    _file_volume = v
+    try:
+        pygame.mixer.music.set_volume(0.0 if _muted else v)
+    except Exception:
+        pass
     for c in _channels.values():
         if c is not None:
             try:
@@ -335,6 +376,10 @@ def set_volume(v):
 
 
 def stop():
+    try:
+        pygame.mixer.music.stop()
+    except Exception:
+        pass
     for k, c in list(_channels.items()):
         if c is not None:
             try:
@@ -345,4 +390,9 @@ def stop():
 
 
 def is_ready():
+    try:
+        if pygame.mixer.music.get_busy():
+            return True
+    except Exception:
+        pass
     return bool(_sounds)
