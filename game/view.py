@@ -760,12 +760,13 @@ def _glow_text(surf, s, center, size, color, glow):
                     center[1] - img.get_height() // 2))
 
 
-def draw_boss_warning(surf, t, wave=None, level=0):
-    """Boss 波之前的预警横幅。最终 Boss（最后一波）用金色，普通 Boss 用红色。
+def draw_boss_warning(surf, t, wave=None, level=0, final=None):
+    """Boss 波之前的预警横幅。最终 Boss（关卡最后一波）用金色，普通 Boss 用红色。
 
-    带一个低频频闪（约 1.4 Hz）——慢而重的闪，压迫感来自节奏而不是速度。
+    final 显式传入：无尽模式没有"最终首领"，永远走红色样式。
     """
-    final = bool(wave) and wave == C.BOSS_WAVES[-1]
+    if final is None:
+        final = bool(wave) and wave == C.BOSS_WAVES[-1]
     stripe = (255, 214, 90) if final else (255, 194, 64)
     stripe_bg = (40, 26, 4) if final else (26, 6, 6)
     band_rgb = (88, 58, 8) if final else (70, 6, 6)

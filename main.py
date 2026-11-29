@@ -506,7 +506,10 @@ class Game:
             lvl = 0
             if self.endless:
                 lvl = min(C.BOSS_LEVEL_MAX, max(1, wave_no // C.ENDLESS["boss_every"]))
-            view.draw_boss_warning(self.screen, self.time, wave_no, lvl)
+            # 无尽模式没有"最终首领"，永远用普通样式
+            is_final = (not self.endless) and wave_no == C.BOSS_WAVES[-1]
+            view.draw_boss_warning(self.screen, self.time, wave_no, lvl,
+                                   final=is_final)
 
 
         view.draw_hud(self.screen, {

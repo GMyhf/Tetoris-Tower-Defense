@@ -544,8 +544,8 @@ class Combat:
             if lvl >= 5:
                 # 5 级开始有护甲，10 级时达到上限
                 m.armor = C.BOSS_MAX_ARMOR * (lvl - 4) / 6.0
-        if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
-            m.final = True
+        if kind == "boss" and not self.endless and self.wave == C.BOSS_WAVES[-1]:
+            m.final = True          # 只有关卡模式才有"最终首领"
         self.monsters.append(m)
 
     def _tick_waves(self, dt):
