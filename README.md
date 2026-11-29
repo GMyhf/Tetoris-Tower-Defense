@@ -202,26 +202,21 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 
 ## 背景音乐
 
-仓库里自带两首 **antiPLUR - Runengon** 的降速版（变速不变调）：
+一首 **antiPLUR - Runengon 的原速版本**，进游戏就开始无限循环，全流程不切换：
 
-| 文件 | 内容 | 用途 |
-|---|---|---|
-| music_user/bgm_battle.wav | 0.75×，284 秒 | 第一遍：带缓慢加速的前奏 |
-| music_user/bgm_battle_2.wav | 0.75×，205 秒 | 之后循环（无前奏） |
-| music_user/bgm_boss.wav | 0.90× | Boss 波 |
+`
+music_user/bgm_runengon.wav    213 秒，原速，22.05 kHz 单声道
+`
 
-进游戏播战斗曲，打 Boss 自动切 Boss 曲；战斗曲第一遍放完会自动切到无前奏版循环。
-暂停时音乐跟着暂停。
+暂停时音乐跟着暂停，恢复时接着放。F1 可以静音。
 
-想换曲子，用内置工具生成同格式的 wav 覆盖即可：
+想换曲子，用内置工具把 mp3 转成同格式覆盖即可：
 
-```bat
-.venv\Scripts\python.exe tools\timestretch.py 源文件.mp3 music_user/bgm_battle.wav 0.75
-```
+`at
+.venv\Scripts\python.exe tools\make_bgm.py 源文件.mp3 music_user/bgm_runengon.wav
+`
 
-第三个参数是速度倍率（0.75 = 慢 25%），用 **phase vocoder** 实现变速不变调。
-
-如果这些 wav 都不存在，会自动退回**内置的程序合成芯片曲**（战斗 140 BPM / Boss 168 BPM）。
+文件不存在时会自动退回**内置的程序合成芯片曲**（140 BPM），保证游戏永远有声音。
 
 ## 音效
 
