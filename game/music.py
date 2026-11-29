@@ -376,10 +376,12 @@ def set_volume(v):
 
 
 def stop():
+    global _current
     try:
         pygame.mixer.music.stop()
     except Exception:
         pass
+    _current = None          # 允许下次 set_track 重新开始
     for k, c in list(_channels.items()):
         if c is not None:
             try:

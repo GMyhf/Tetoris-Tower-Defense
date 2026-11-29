@@ -62,6 +62,7 @@ class Game:
 
         self.rng = random.Random(seed)
         self.diff_key = C.DEFAULT_DIFFICULTY
+        self.end_handled = False
         self._audio_idx = 0
         self.board = Board()
         self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
@@ -88,6 +89,7 @@ class Game:
 
         self.running = True
         self.diff_key = C.DEFAULT_DIFFICULTY
+        self.end_handled = False
         self._audio_idx = 0
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
@@ -370,6 +372,24 @@ class Game:
         if self.paused:
             return
         self.time += dt
+
+        finished = self.combat.state in ("lost", "won")
+        if finished:
+            # 结算：停掉 BGM、冻结战场，不再产生任何战斗音效
+            if not self.end_handled:
+                self.end_handled = True
+                music.stop()      # 胜负提示音由 combat 事件负责，这里只停 BGM
+            for name in self.combat.take_events():
+                pass                       # 丢掉残留事件，避免和结算音叠在一起
+            self.gold += self.combat.take_gold()
+            self.hp = max(0, int(self.combat.hp))
+            if self.rot_flash > 0:
+                self.rot_flash = max(0.0, self.rot_flash - dt)
+            for p in self.particles:
+                p["life"] -= dt
+            self.particles[:] = [p for p in self.particles if p["life"] > 0]
+            return
+
         # Boss 波 / 预警期间换成 Boss 曲，其它时候是战斗曲
         if (self.combat.boss_warning
                 or self.combat.wave in C.BOSS_WAVES):
@@ -544,6 +564,7 @@ class Game:
     # 主循环
     # ==================================================================
     def reset(self):
+        self.end_handled = False
         self.board = Board()
         self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
         self.gold = C.START_GOLD
