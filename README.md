@@ -247,7 +247,7 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 `
 | 文件 | 曲目 |
 |---|---|
-| music_user/bgm_main.mp3 | DATA_NOT_FOUND - crayvxn |
+| music_user/bgm_1_data_not_found.mp3 | DATA_NOT_FOUND - crayvxn |
 | music_user/bgm_2_ground_zero.mp3 | Ground Zero - CS4W and Aut0 |
 | music_user/bgm_3_nexus.mp3 | Nexus - Juggernaut. |
 | music_user/bgm_4_break_my_bones.mp3 | Break My Bones - Zekk |
@@ -268,7 +268,7 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 想换曲子，用内置工具把 mp3 转成同格式覆盖即可：
 
 `at
-.venv\Scripts\python.exe tools\make_bgm.py 源文件.ogg music_user/bgm_main.wav
+.venv\Scripts\python.exe tools\make_bgm.py 源文件.ogg music_user/bgm_6_新曲子.wav
 `
 
 直接把 mp3 / ogg 命名为 gm_main.mp3 放进 music_user/ 就是最高音质（游戏会用 mixer 直接解码）。

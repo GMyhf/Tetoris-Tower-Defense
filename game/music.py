@@ -330,6 +330,15 @@ def _play_file(path, loops=-1):
         return False
 
 
+def _campaign_track(files):
+    """关卡模式用的主曲：优先 1 号（bgm_1_*），其次旧的 bgm_main，最后第一首。"""
+    for key in ("bgm_1_", "bgm_main"):
+        for f in files:
+            if key in f:
+                return f
+    return files[0]
+
+
 def _refill():
     """重新洗牌一轮：保证这一轮里每首只放一次。"""
     global _queue
@@ -380,7 +389,7 @@ def set_shuffle(flag):
     else:
         files = bgm_files()
         if files:
-            main_track = next((f for f in files if "bgm_main" in f), files[0])
+            main_track = _campaign_track(files)
             _play_file(main_track, -1)
 
 
@@ -414,8 +423,8 @@ def start(shuffle=False):
         _refill()
         _play_next()
     else:
-        # 关卡模式：优先播指定的主曲（bgm_main），没有就用第一首，循环播放
-        main_track = next((f for f in files if "bgm_main" in f), files[0])
+        # 关卡模式：优先播 1 号曲（bgm_1_*），没有就用第一首，循环播放
+        main_track = _campaign_track(files)
         _play_file(main_track, -1)
 
 
