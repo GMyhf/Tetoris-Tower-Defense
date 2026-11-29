@@ -17,6 +17,7 @@ import sys
 
 import pygame
 
+from game import audio
 from game import config as C
 from game import pieces, view
 from game.board import Board
@@ -25,7 +26,9 @@ from game.combat import Combat
 
 class Game:
     def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0):
+        pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
+        audio.init()
         view.reset_caches()      # pygame 重开后旧的字体/贴图缓存必须清掉
         self.headless = headless
         self.sandbox = sandbox   # 仅测试脚本用：不扣金币
@@ -167,6 +170,7 @@ class Game:
         self.piece = p.copy_at(ax, self._spawn_row())
         self.piece_cost = chosen["cost"]
         self.last_bought = index          # 落位后只刷新这一格
+        audio.play("buy")
         self.fall_timer = 0.0
         self.soft_drop = False
         self.phase = "fall"
@@ -231,9 +235,11 @@ class Game:
             self.board.upgrade(merge)
             self.merged += 1
             self._float("合体 +1★", p, (255, 205, 90))
+            audio.play("merge")
         elif ok:
             self.board.place(p, p.x, p.y)
             self.placed += 1
+            audio.play("place")
             if not self.sandbox:
                 self._float(f"-{cost}", p, (250, 210, 110))
             self._resolve_lines()
@@ -260,6 +266,7 @@ class Game:
         for (_, _, info) in cleared:
             self.combat.absorb(info)
         self.combat.register_clears(rows)   # 累计消行次数 → 全局伤害倍率
+        audio.play("clear")
 
     # ==================================================================
     # 坍塌
@@ -346,6 +353,8 @@ class Game:
             return
         self.time += dt
         self.combat.update(dt)
+        for name in self.combat.take_events():
+            audio.play(name)
         self.gold += self.combat.take_gold()
         self.hp = int(self.combat.hp)
 
@@ -561,6 +570,9 @@ class Game:
                 if event.key == pygame.K_ESCAPE:
                     self.paused = True
                     self.pause_cursor = 0
+                elif event.key == pygame.K_F1:
+                    muted = audio.toggle_mute()
+                    self._show_toast("音效：关" if muted else "音效：开")
                 elif event.key == pygame.K_F5:
                     # 调试：立刻跳到下一波
                     self.combat.skip_to(self.combat.wave + 1)

@@ -1,4 +1,4 @@
-"""战斗系统：塔、怪物、波次。
+﻿"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -55,6 +55,7 @@ class Combat:
 
         self.monsters = []
         self.core_turrets = []   # 消行时被吸进核心的塔（不占格子，照常开火）
+        self.sfx = []            # 待播的音效事件，由 main 每帧取走
         self.clears = 0          # 累计消行次数（决定全局伤害倍率）
         self.beams = []          # (x1, y1, x2, y2, life, color)
         self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
@@ -107,6 +108,15 @@ class Combat:
                 cand.append((d, m))
         cand.sort(key=lambda t: t[0])
         return [m for _, m in cand[:limit]]
+
+    def _sfx(self, name):
+        self.sfx.append(name)
+
+    def take_events(self):
+        """把这一帧累积的音效事件取走（并清空）。"""
+        out = self.sfx
+        self.sfx = []
+        return out
 
     def register_clears(self, rows):
         self.clears += rows
@@ -371,6 +381,7 @@ class Combat:
                 self.shocks.append((m.x, m.y, 0.55, 0.55))
 
         self.hp = max(0, self.hp - dmg)
+        self._sfx("hurt")
         # 攻击核心时画一道线：远程怪是隔空射击，没有这提示看起来就像"卡住了不动"
         ccx = C.CORE_X + C.CORE_W / 2.0
         ccy = C.CORE_Y + C.CORE_H / 2.0
@@ -378,6 +389,7 @@ class Combat:
                            C.MONSTER_COLOR.get(m.kind, (255, 120, 120))))
         if self.hp <= 0:
             self.state = "lost"
+            self._sfx("lose")
 
     def _catapult_impact(self, sh):
         """投石落地：对落点周围的怪造成范围伤害。"""
@@ -459,6 +471,7 @@ class Combat:
             if self.gap_timer <= 0:
                 if self.wave >= C.WAVE_TOTAL:
                     self.state = "won"
+                    self._sfx("win")
                     return
                 self.wave += 1
                 self.queue = self._wave_composition(self.wave)
@@ -466,12 +479,14 @@ class Combat:
                 self.wave_timer = C.WAVE_TIME_LIMIT
                 self.enraged = False
                 self.state = "wave"
+                self._sfx("wave")
             return
 
         # state == "wave"
         self.wave_timer -= dt
         if self.wave_timer <= 0 and not self.enraged:
             self.enraged = True
+            self._sfx("enrage")
             for m in self.monsters:
                 m.enraged = True
 
@@ -485,6 +500,9 @@ class Combat:
             self.gold_banked += int((C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave)
                                    * self.params["gold"])
             self.state = "cleared"
+            self._sfx("clearwave")
+            if (self.wave + 1) in C.BOSS_WAVES:
+                self._sfx("warn")
             nxt = self.wave + 1
             # Boss 波之前多给一点准备时间，配合预警横幅
             self.gap_timer = (C.BOSS_WARNING_TIME if nxt in C.BOSS_WAVES
