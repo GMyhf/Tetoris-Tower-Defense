@@ -245,6 +245,14 @@ _lock = threading.Lock()
 _muted = False
 _vol = MUSIC_VOLUME
 _file_volume = 0.55
+# 显示给玩家的音量（55%）→ 实际通道音量 的换算系数。
+# 0.36 让"55%"听起来约等于旧版 20% 的响度（曲源本身做了母带，偏响）。
+MUSIC_GAIN = 0.36
+
+
+def _effective(v):
+    """把界面上的音量换算成实际通道音量。"""
+    return max(0.0, min(1.0, v * MUSIC_GAIN))
 _phase = None
 _started = False
 
@@ -278,7 +286,7 @@ def _play_now(name):
     try:
         ch = snd.play(loops=-1)
         if ch is not None:
-            ch.set_volume(0.0 if _muted else _vol)
+            ch.set_volume(0.0 if _muted else _effective(_vol))
         _channels[name] = ch
     except Exception:
         pass
@@ -295,7 +303,7 @@ def _play_file(path):
     """流式播放音频文件（不占内存），无限循环。"""
     try:
         pygame.mixer.music.load(path)
-        pygame.mixer.music.set_volume(0.0 if _muted else _file_volume)
+        pygame.mixer.music.set_volume(0.0 if _muted else _effective(_file_volume))
         pygame.mixer.music.play(-1)
         return True
     except Exception:
@@ -364,13 +372,13 @@ def set_muted(flag):
     global _muted
     _muted = flag
     try:
-        pygame.mixer.music.set_volume(0.0 if flag else _file_volume)
+        pygame.mixer.music.set_volume(0.0 if flag else _effective(_file_volume))
     except Exception:
         pass
     for c in _channels.values():
         if c is not None:
             try:
-                c.set_volume(0.0 if flag else _vol)
+                c.set_volume(0.0 if flag else _effective(_vol))
             except Exception:
                 pass
 
@@ -380,13 +388,13 @@ def set_volume(v):
     _vol = v
     _file_volume = v
     try:
-        pygame.mixer.music.set_volume(0.0 if _muted else v)
+        pygame.mixer.music.set_volume(0.0 if _muted else _effective(v))
     except Exception:
         pass
     for c in _channels.values():
         if c is not None:
             try:
-                c.set_volume(0.0 if _muted else v)
+                c.set_volume(0.0 if _muted else _effective(v))
             except Exception:
                 pass
 
