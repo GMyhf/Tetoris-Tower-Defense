@@ -242,10 +242,14 @@ def _build():
     # 合体：明亮的上行琶音（四个音，最快的那种"叮叮叮叮"）
     s["merge"] = _arp([1046, 1318, 1568, 2093], step=0.030, amp=0.26,
                       duty=0.25, tail=0.16)
-    # 消行：快速上行琶音 + 噪声"闪"一下
-    s["clear"] = _mix(_arp([523, 659, 784, 1046, 1318, 1568], step=0.032,
-                           amp=0.26, duty=0.25, tail=0.14),
-                      _noise(0.10, 0.10))
+    # 消行：水晶坠落——下行级进 + 尾部一个亮和弦（和合体的"上行"正好相反）
+    _cascade = []
+    for _f in (2093, 1760, 1568, 1318):
+        _cascade.extend(_pulse(_f, 0.030, 0.16, 0.125, release=0.30))
+    _cascade.extend(_mix(_pulse(1046, 0.22, 0.16, 0.25, release=0.60),
+                         _pulse(1568, 0.22, 0.11, 0.125, release=0.60)))
+    s["clear"] = _mix(_cascade, _noise(0.09, 0.09, release=0.10))
+
     # 核心被咬：闷响
     s["hurt"] = _mix(_slide(180, 90, 0.09, 0.40, 0.5, release=0.25),
                      _noise(0.05, 0.10))
