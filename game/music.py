@@ -19,7 +19,7 @@ MUSIC_VOLUME = 0.42
 # 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
 # 不存在就退回程序合成的芯片曲。
 # 背景音乐：一首原速曲子无限循环（文件不存在时退回程序合成的芯片曲）
-BGM_FILE = os.path.join("music_user", "bgm_runengon.wav")
+BGM_FILE = os.path.join("music_user", "bgm_main.wav")
 
 BATTLE = {
     "bpm": 140,
