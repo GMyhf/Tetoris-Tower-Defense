@@ -17,6 +17,7 @@ import pygame
 
 SR = 44100
 CRUSH = 3                    # 采样保持倍数（越大越"糙"）
+ATTACK_GAIN = 0.55           # 攻击音效的整体音量（嫌吵/嫌轻都只改这一个）
 _ready = False
 _muted = False
 _sounds = {}
@@ -319,6 +320,10 @@ def _build():
 
     # 失败：下行三音
     s["lose"] = _arp([440, 349, 262, 196], step=0.10, amp=0.30, duty=0.5, tail=0.40)
+    # 攻击音效统一压低：塔一多会同时开火，整体音量必须比 UI 音效低
+    for _k in list(s):
+        if _k.startswith("shot_"):
+            s[_k] = [v * ATTACK_GAIN for v in s[_k]]
     return {k: pygame.mixer.Sound(buffer=_pcm(v)) for k, v in s.items()}
 
 
