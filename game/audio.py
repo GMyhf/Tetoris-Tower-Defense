@@ -311,10 +311,12 @@ def _build():
     s["shot_catapult"] = _mix(
         _boing(240, 1100, 0.16, 0.18, 0.5, vib_hz=34, vib_depth=0.22, release=0.55),
         _noise(0.03, 0.08, release=0.05))
-    # 投石落地：闷响 + 碎石
+    # 投石落地：撞击爆裂 + 碎石滚落（噪声为主，和"落位"的干净闷响完全不同）
     s["shot_catapult_hit"] = _gain(_mix(
-        _boing(300, 80, 0.14, 0.20, 0.5, vib_hz=18, vib_depth=0.06, release=0.4),
-        _whoosh(0.12, 0.10, am_hz=40, bright=0.8)), 1.5)
+        _noise(0.045, 0.20, release=0.05),                       # 爆裂
+        _pulse(155, 0.09, 0.110, 0.5, attack=0.002, release=0.22),  # 低频冲击
+        _whoosh(0.26, 0.085, am_hz=62, bright=0.95)), 3.0)       # 碎石哗啦
+
     # 治疗：柔和的高音小铃铛（很轻）
     s["shot_heal"] = _gain(_glass([1568, 2093, 2637], step=0.04, amp=0.075, tail=0.14), 2.4)
 
