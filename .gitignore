@@ -1,5 +1,8 @@
 ﻿# 运行时产物，不进仓库
 crash.log
+audio_status.log
+run_out.log
+run_err.log
 sounds_preview/
 __pycache__/
 *.pyc
