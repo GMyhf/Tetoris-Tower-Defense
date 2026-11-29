@@ -163,7 +163,7 @@ class Game:
             return
         chosen = self.choices[index]
         if not self.sandbox and self.gold < chosen["cost"]:
-            self._show_toast("金币不足，选别的")
+            self._show_toast("金币不足")
             return
         p = chosen["piece"]
         ax = (C.BUILD_X0 + C.BUILD_X1 + 1) // 2 - p.width() // 2
@@ -250,7 +250,7 @@ class Game:
             self._float(reason if self.sandbox else f"-{cost}  {reason}", p, (255, 110, 110))
 
         if not self.sandbox and self.gold < 0:
-            self._show_toast("金币不足！")
+            self._show_toast("金币不足")
 
         self.piece = None
         self.piece_cost = 0
