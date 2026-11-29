@@ -296,11 +296,17 @@ def _build():
     s["shot_flamer"] = _gain(_mix(
         _whoosh(0.24, 0.15, am_hz=22, bright=0.2),
         _boing(180, 95, 0.20, 0.10, 0.5, vib_hz=9, vib_depth=0.12, release=0.7)), 2.0)
-    # 冰冻：先一声 "shhk"，再一记高音玻璃琶音（ling~）
+    # 冰冻：冰面崩裂（"咔嚓"）+ 两下极短的冰碴 + 寒气扩散
+    _crackle = []
+    _crackle.extend(_pulse(2637, 0.022, 0.10, 0.125, attack=0.001, release=0.15))
+    _crackle.extend([0.0] * int(SR * 0.025))
+    _crackle.extend(_pulse(2217, 0.018, 0.08, 0.125, attack=0.001, release=0.15))
     s["shot_frost"] = _gain(_mix(
-        _mix(_noise(0.06, 0.14, release=0.05),
-             _boing(2400, 900, 0.06, 0.10, 0.125, vib_hz=30, vib_depth=0.05)),
-        _glass([2093, 2637, 3136], step=0.03, amp=0.11, tail=0.18)), 1.7)
+        _noise(0.040, 0.16, release=0.05),          # 冰裂的"咔"
+        _crackle,                                    # 两粒冰碴
+        _whoosh(0.16, 0.055, am_hz=36, bright=0.85)),  # 寒气扩散
+        3.8)
+
     # 电磁：交替高频脉冲（电流嗡鸣）+ 噼啪噪声
     _tesla = []
     for i in range(9):
