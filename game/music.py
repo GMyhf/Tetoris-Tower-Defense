@@ -372,6 +372,34 @@ def start():
     set_track("battle")
 
 
+def pause():
+    """暂停背景音乐（暂停菜单打开时）。"""
+    try:
+        pygame.mixer.music.pause()
+    except Exception:
+        pass
+    for c in _channels.values():
+        if c is not None:
+            try:
+                c.pause()
+            except Exception:
+                pass
+
+
+def resume():
+    """恢复背景音乐。"""
+    try:
+        pygame.mixer.music.unpause()
+    except Exception:
+        pass
+    for c in _channels.values():
+        if c is not None:
+            try:
+                c.unpause()
+            except Exception:
+                pass
+
+
 def set_muted(flag):
     global _muted
     _muted = flag

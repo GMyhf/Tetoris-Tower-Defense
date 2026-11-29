@@ -604,6 +604,7 @@ class Game:
                 # 暂停菜单：↑↓ 选，回车确认，ESC 直接继续
                 if event.key == pygame.K_ESCAPE:
                     self.paused = False
+                    music.resume()
                 elif event.key == pygame.K_UP:
                     self.pause_cursor = 0
                 elif event.key == pygame.K_DOWN:
@@ -611,6 +612,7 @@ class Game:
                 elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                     if self.pause_cursor == 0:
                         self.paused = False
+                        music.resume()
                     else:
                         self.running = False
             elif event.type == pygame.KEYDOWN:
@@ -618,6 +620,7 @@ class Game:
                 if event.key == pygame.K_ESCAPE:
                     self.paused = True
                     self.pause_cursor = 0
+                    music.pause()
                 elif event.key == pygame.K_F1:
                     muted = audio.toggle_mute()
                     music.set_muted(muted)
