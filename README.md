@@ -242,7 +242,7 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 
 ## 背景音乐
 
-四首曲子的原速版本，按模式决定播放方式：
+五首曲子的原速版本，按模式决定播放方式：
 
 `
 | 文件 | 曲目 |
@@ -251,10 +251,11 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 | music_user/bgm_2_ground_zero.mp3 | Ground Zero - CS4W and Aut0 |
 | music_user/bgm_3_nexus.mp3 | Nexus - Juggernaut. |
 | music_user/bgm_4_break_my_bones.mp3 | Break My Bones - Zekk |
+| music_user/bgm_5_decimation.mp3 | Decimation - crayvxn |
 
 **播放规则**：
 
-- **无尽模式**：四首随机轮播。每轮把四首都放一遍，**同一轮内不会重复**；
+- **无尽模式**：五首随机轮播。每轮把五首都放一遍，**同一轮内不会重复**；
   一轮结束后重新洗牌，并避免新一轮的第一首和上一轮最后一首相同。
 - **关卡模式**：只循环 gm_main.mp3。
 `
