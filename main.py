@@ -102,6 +102,7 @@ class Game:
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
+        self.drag_slider = None   # 正在拖动的滑条：sfx / music / None
         self.cam_rows = float(C.VIEW_ROWS)   # 相机当前显示的行数（越塔高越小 = 越缩远）
         self.dt_last = 1 / 60
         self.title_t = 0.0
@@ -495,7 +496,7 @@ class Game:
             view.draw_enrage(self.screen, self.enrage_banner)
 
         if self.paused:
-            view.draw_pause(self.screen, self.pause_cursor)
+            view.draw_pause(self.screen, self.pause_cursor, self.vol)
 
     # ------------------------------------------------------------------
     # 相机：世界比窗口高，塔垒高了就缩视野，让上方始终留出部署空间
@@ -564,6 +565,23 @@ class Game:
     # ==================================================================
     # 主循环
     # ==================================================================
+    def _set_vol(self, kind, value, save=True):
+        """设置某一路音量，立即生效并按需保存。"""
+        value = round(max(0.0, min(1.0, value)), 2)
+        self.vol[kind] = value
+        if kind == "sfx":
+            audio.set_volume(value)
+        else:
+            music.set_volume(value)
+        if save:
+            settings.save(self.vol)
+
+    def _slider_value_at(self, rect, mouse_y):
+        """把鼠标 y 换算成 0~1 的音量（和 view 里的轨道几何保持一致）。"""
+        top = rect.y + 12
+        bottom = top + 120
+        return max(0.0, min(1.0, (bottom - mouse_y) / float(bottom - top)))
+
     def reset(self):
         self.end_handled = False
         self.board = Board()
@@ -599,6 +617,33 @@ class Game:
                     self.start_game()
                 elif event.key == pygame.K_ESCAPE:
                     self.running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN and self.paused and event.button == 1:
+                hit = False
+                for kind, r in view.pause_slider_rects().items():
+                    if r.collidepoint(event.pos):
+                        self.drag_slider = kind
+                        self._set_vol(kind, self._slider_value_at(
+                            r, event.pos[1]), save=False)
+                        hit = True
+                        break
+                if not hit:
+                    for i, r in enumerate(view.pause_menu_rects()):
+                        if r.collidepoint(event.pos):
+                            self.pause_cursor = i
+                            if i == 0:
+                                self.paused = False
+                                music.resume()
+                            else:
+                                self.running = False
+                            break
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                if self.drag_slider:
+                    settings.save(self.vol)
+                self.drag_slider = None
+            elif event.type == pygame.MOUSEMOTION and self.paused and self.drag_slider:
+                r = view.pause_slider_rects()[self.drag_slider]
+                self._set_vol(self.drag_slider,
+                              self._slider_value_at(r, event.pos[1]), save=False)
             elif event.type == pygame.KEYDOWN and self.paused:
                 # 暂停菜单：↑↓ 选，回车确认，ESC 直接继续
                 if event.key == pygame.K_ESCAPE:

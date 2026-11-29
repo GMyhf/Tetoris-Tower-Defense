@@ -1140,34 +1140,96 @@ def draw_enrage(surf, life, total=2.2):
     surf.blit(layer, box.topleft)
 
 
-def draw_pause(surf, cursor):
-    """暂停遮罩 + 菜单（纯键盘操作）。"""
+# ---- 暂停面板布局常量（绘制和命中判定共用）----
+PAUSE_W, PAUSE_H = 440, 430
+TRACK_W, TRACK_H = 16, 120
+SLIDER_TOP_OFF = 96          # 滑条顶端相对面板顶部的偏移
+SLIDER_LABEL_OFF = SLIDER_TOP_OFF + TRACK_H + 10
+SLIDER_PCT_OFF = SLIDER_TOP_OFF + TRACK_H + 34
+MENU_TOP_OFF = 296
+MENU_GAP = 46
+
+
+def pause_panel():
+    panel = pygame.Rect(0, 0, PAUSE_W, PAUSE_H)
+    panel.center = (C.WIDTH // 2, C.HEIGHT // 2)
+    return panel
+
+
+def pause_slider_rects():
+    """两条竖滑条的可拖动区域：{"sfx": Rect, "music": Rect}。"""
+    panel = pause_panel()
+    top = panel.y + SLIDER_TOP_OFF
+    cx1 = panel.centerx - 64
+    cx2 = panel.centerx + 64
+    return {
+        "sfx": pygame.Rect(cx1 - 22, top - 12, TRACK_W + 44, TRACK_H + 24),
+        "music": pygame.Rect(cx2 - 22, top - 12, TRACK_W + 44, TRACK_H + 24),
+    }
+
+
+def pause_menu_rects():
+    panel = pause_panel()
+    return [pygame.Rect(panel.x + 52, panel.y + MENU_TOP_OFF + i * MENU_GAP,
+                        panel.width - 104, 38) for i in range(2)]
+
+
+def _draw_slider(surf, box, value, label):
+    """一条竖滑条：深色轨道 + 红色填充 + 白色圆钮 + 百分比。"""
+    cx = box.centerx
+    top = box.y + 12
+    track = pygame.Rect(cx - TRACK_W // 2, top, TRACK_W, TRACK_H)
+
+    pygame.draw.rect(surf, (46, 50, 62), track, border_radius=TRACK_W // 2)
+
+    fill_h = int(TRACK_H * value)
+    if fill_h > 2:
+        fill = pygame.Rect(track.x, track.bottom - fill_h, TRACK_W, fill_h)
+        pygame.draw.rect(surf, (226, 58, 72), fill, border_radius=TRACK_W // 2)
+
+    knob_y = track.bottom - fill_h
+    pygame.draw.circle(surf, (18, 20, 28), (cx, knob_y + 2), 11)
+    pygame.draw.circle(surf, (250, 250, 252), (cx, knob_y), 10)
+    pygame.draw.circle(surf, (198, 202, 214), (cx, knob_y), 10, 1)
+
+    text(surf, label, (cx, box.y + TRACK_H + 20), 16, (214, 222, 236),
+         bold=True, align="center")
+    text(surf, f"{int(round(value * 100))}%", (cx, box.y + TRACK_H + 44), 15,
+         (146, 154, 172), align="center")
+
+
+def draw_pause(surf, cursor, vol=None):
+    """暂停遮罩 + 音量滑条 + 菜单（滑条可鼠标拖动，也可用键盘调）。"""
+    vol = vol or {"sfx": 1.0, "music": 0.55}
     mask = pygame.Surface((C.WIDTH, C.HEIGHT), pygame.SRCALPHA)
-    mask.fill((6, 8, 14, 200))
+    mask.fill((6, 8, 14, 205))
     surf.blit(mask, (0, 0))
 
-    panel = pygame.Rect(0, 0, 360, 252)
-    panel.center = (C.WIDTH // 2, C.HEIGHT // 2)
-    pygame.draw.rect(surf, (22, 26, 36), panel, border_radius=14)
-    pygame.draw.rect(surf, (62, 74, 98), panel, width=2, border_radius=14)
+    panel = pause_panel()
+    pygame.draw.rect(surf, (22, 26, 36), panel, border_radius=16)
+    pygame.draw.rect(surf, (62, 74, 98), panel, width=2, border_radius=16)
 
-    text(surf, "已暂停", (panel.centerx, panel.y + 26), 30, (255, 244, 220),
+    text(surf, "已暂停", (panel.centerx, panel.y + 22), 28, (255, 244, 220),
          bold=True, align="center")
-    pygame.draw.line(surf, (48, 56, 74), (panel.x + 28, panel.y + 74),
-                     (panel.right - 28, panel.y + 74), 1)
+    pygame.draw.line(surf, (48, 56, 74), (panel.x + 36, panel.y + 66),
+                     (panel.right - 36, panel.y + 66), 1)
+
+    rects = pause_slider_rects()
+    _draw_slider(surf, rects["sfx"], vol["sfx"], "音效")
+    _draw_slider(surf, rects["music"], vol["music"], "音乐")
 
     items = ("继续游戏", "退出游戏")
     for i, label in enumerate(items):
-        r = pygame.Rect(panel.x + 28, panel.y + 94 + i * 48, panel.width - 56, 38)
+        r = pause_menu_rects()[i]
         if i == cursor:
             pygame.draw.rect(surf, (48, 56, 78), r, border_radius=8)
             pygame.draw.rect(surf, (255, 206, 90), r, width=2, border_radius=8)
-        text(surf, label, (r.centerx, r.y + 6), 19,
+        text(surf, label, (r.centerx, r.y + 7), 19,
              (255, 236, 170) if i == cursor else C.TEXT_DIM,
              bold=(i == cursor), align="center")
 
-    text(surf, "↑↓ 选择　回车确认　ESC 继续", (panel.centerx, panel.bottom - 40), 14,
-         C.TEXT_DIM, align="center")
+    text(surf, "拖动滑条 / [ ] - = 调音量　　回车确认　　ESC 继续",
+         (panel.centerx, panel.bottom - 34), 14, C.TEXT_DIM, align="center")
 
 
 def draw_hud(surf, state):
