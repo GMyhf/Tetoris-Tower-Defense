@@ -20,6 +20,7 @@ CRUSH = 3                    # 采样保持倍数（越大越"糙"）
 ATTACK_GAIN = 0.55           # 攻击音效的整体音量（嫌吵/嫌轻都只改这一个）
 _ready = False
 _muted = False
+_device = None
 _sounds = {}
 _last_play = {}
 _MIN_GAP = {                 # 同一个音效的最小触发间隔（秒），防止爆音
@@ -355,19 +356,50 @@ def _build():
 # ----------------------------------------------------------------------
 # 对外接口
 # ----------------------------------------------------------------------
-def init():
-    """初始化混音器并合成音效。失败（无音频设备）时静默降级。"""
-    global _ready, _sounds
+def list_devices():
+    """列出可用的播放设备名。"""
+    try:
+        from pygame._sdl2 import audio as _a
+        return list(_a.get_audio_device_names(False))
+    except Exception:
+        return []
+
+
+def init(devicename=None):
+    """初始化混音器并合成音效。失败（无音频设备）时静默降级。
+
+    devicename 为空则用系统默认输出设备；也可以指定具体设备名。
+    """
+    global _ready, _sounds, _device
     if _ready:
         return True
     try:
-        pygame.mixer.init(frequency=SR, size=-16, channels=2, buffer=512)
+        if devicename:
+            pygame.mixer.init(frequency=SR, size=-16, channels=2, buffer=512,
+                              devicename=devicename)
+            _device = devicename
+        else:
+            pygame.mixer.init(frequency=SR, size=-16, channels=2, buffer=512)
+            _device = "(default)"
         pygame.mixer.set_num_channels(16)
         _sounds = _build()
         _ready = True
     except Exception:
         _ready = False
     return _ready
+
+
+def reinit(devicename=None):
+    """换一个输出设备重新初始化混音器（运行时切换用）。"""
+    global _ready, _sounds
+    try:
+        pygame.mixer.quit()
+    except Exception:
+        pass
+    _ready = False
+    _sounds = {}
+    _last_play.clear()
+    return init(devicename)
 
 
 def toggle_mute():

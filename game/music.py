@@ -248,6 +248,19 @@ def start():
     _thread.start()
 
 
+def restart():
+    """混音器重建后重新挂上音乐通道。"""
+    global _channel
+    if _sound is None:
+        return
+    try:
+        _channel = _sound.play(loops=-1)
+        if _channel is not None:
+            _channel.set_volume(0.0 if _muted else MUSIC_VOLUME)
+    except Exception:
+        _channel = None
+
+
 def set_muted(flag):
     global _muted
     _muted = flag

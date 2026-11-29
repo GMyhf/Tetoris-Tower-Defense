@@ -1,4 +1,4 @@
-"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -25,10 +25,24 @@ from game.combat import Combat
 
 
 class Game:
-    def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0):
+    def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0,
+                 audio_device=None):
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
-        audio.init()
+        _ok = audio.init(audio_device)
+        try:
+            import pygame as _pg
+            with open("audio_status.log", "w", encoding="utf-8") as _f:
+                _f.write(f"audio.init() = {_ok}\n")
+                _f.write(f"mixer = {_pg.mixer.get_init()}\n")
+                _f.write(f"channels = {_pg.mixer.get_num_channels()}\n")
+                _f.write(f"sounds = {len(audio._sounds)}\n")
+                _f.write(f"muted = {audio.is_muted()}\n")
+                _f.write(f"driver = {os.environ.get('SDL_AUDIODRIVER', '(default)')}\n")
+                _f.write(f"device = {audio._device}\n")
+                _f.write(f"devices = {audio.list_devices()}\n")
+        except Exception as _e:
+            pass
         view.reset_caches()      # pygame 重开后旧的字体/贴图缓存必须清掉
         self.headless = headless
         self.sandbox = sandbox   # 仅测试脚本用：不扣金币
@@ -46,6 +60,7 @@ class Game:
 
         self.rng = random.Random(seed)
         self.diff_key = C.DEFAULT_DIFFICULTY
+        self._audio_idx = 0
         self.board = Board()
         self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
 
@@ -71,6 +86,7 @@ class Game:
 
         self.running = True
         self.diff_key = C.DEFAULT_DIFFICULTY
+        self._audio_idx = 0
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
@@ -574,6 +590,17 @@ class Game:
                     muted = audio.toggle_mute()
                     music.set_muted(muted)
                     self._show_toast("声音：关" if muted else "声音：开")
+                elif event.key == pygame.K_F2:
+                    names = audio.list_devices()
+                    if names:
+                        self._audio_idx = (self._audio_idx + 1) % len(names)
+                        name = names[self._audio_idx]
+                        audio.reinit(name)
+                        music.restart()
+                        audio.play("buy")
+                        self._show_toast(f"音频设备：{name}")
+                    else:
+                        self._show_toast("找不到音频设备")
                 elif event.key == pygame.K_F5:
                     # 调试：立刻跳到下一波
                     self.combat.skip_to(self.combat.wave + 1)
@@ -648,7 +675,22 @@ def main():
         prep = 12.0                       # 但先给 12 秒摆塔
 
     sandbox = "--sandbox" in sys.argv      # 调试用，正常游玩一律真实扣费
-    Game(seed=seed, sandbox=sandbox, start_wave=start_wave, prep=prep).run()
+
+    # 音频设备：不指定就用系统默认；--list-audio 只打印设备列表
+    dev = None
+    if "--audio-device" in sys.argv:
+        dev = sys.argv[sys.argv.index("--audio-device") + 1]
+    if "--list-audio" in sys.argv:
+        pygame.init()
+        for i, name in enumerate(audio.list_devices()):
+            print(i, name)
+        pygame.quit()
+        return
+    if dev:
+        audio._device = dev
+
+    Game(seed=seed, sandbox=sandbox, start_wave=start_wave, prep=prep,
+         audio_device=dev).run()
 
 
 if __name__ == "__main__":
