@@ -398,6 +398,7 @@ class Game:
             self.particles[:] = [p for p in self.particles if p["life"] > 0]
             return
 
+        music.tick()          # 无尽模式轮播：一首放完自动切下一首
         self.combat.update(dt)
         for name in self.combat.take_events():
             audio.play(name)
