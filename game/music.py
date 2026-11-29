@@ -18,8 +18,14 @@ SR = 44100
 MUSIC_VOLUME = 0.42
 # 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
 # 不存在就退回程序合成的芯片曲。
-FILE_TRACKS = {
+# 第一遍播放的版本（带缓慢加速的前奏）
+FILE_FIRST = {
     "battle": os.path.join("music_user", "bgm_battle.wav"),
+    "boss": os.path.join("music_user", "bgm_boss.wav"),
+}
+# 之后一直循环的版本（去掉前奏，衔接更顺）
+FILE_LOOP = {
+    "battle": os.path.join("music_user", "bgm_battle_2.wav"),
     "boss": os.path.join("music_user", "bgm_boss.wav"),
 }
 TAIL = 0.30
@@ -260,6 +266,7 @@ _lock = threading.Lock()
 _muted = False
 _vol = MUSIC_VOLUME
 _file_volume = 0.55
+_phase = None
 
 
 def _load(name):
@@ -304,26 +311,43 @@ def _play_now(name):
             _channels.pop(k, None)
 
 
-def _play_file(path):
-    """流式播放音频文件（不占内存）。"""
+def _play_file(path, loops=-1):
+    """流式播放音频文件（不占内存）。loops=-1 无限循环，0 只放一遍。"""
     try:
         pygame.mixer.music.load(path)
         pygame.mixer.music.set_volume(0.0 if _muted else _file_volume)
-        pygame.mixer.music.play(-1)
+        pygame.mixer.music.play(loops)
         return True
     except Exception:
         return False
 
 
+def tick():
+    """每帧调用：第一遍放完后，切到循环版。"""
+    global _phase
+    if _phase != "first":
+        return
+    try:
+        if not pygame.mixer.music.get_busy():
+            loop = FILE_LOOP.get(_current)
+            if loop and os.path.exists(loop) and _play_file(loop, -1):
+                _phase = "loop"
+            else:
+                _phase = None
+    except Exception:
+        _phase = None
+
+
 def set_track(name):
     """切换曲目（battle / boss）。有成品文件就播文件，否则渲染芯片曲。"""
-    global _current
+    global _current, _phase
     if _current == name:
         return
     _current = name
 
-    path = FILE_TRACKS.get(name)
-    if path and os.path.exists(path):
+    first = FILE_FIRST.get(name)
+    loop = FILE_LOOP.get(name)
+    if first and os.path.exists(first):
         for c in _channels.values():
             if c is not None:
                 try:
@@ -331,7 +355,11 @@ def set_track(name):
                 except Exception:
                     pass
         _channels.clear()
-        if _play_file(path):
+        if loop and loop != first and _play_file(first, 0):
+            _phase = "first"          # 第一遍：带前奏，只放一次
+            return
+        if _play_file(first, -1):
+            _phase = "loop"
             return
 
     if name in _sounds:
@@ -382,6 +410,8 @@ def stop():
     except Exception:
         pass
     _current = None          # 允许下次 set_track 重新开始
+    global _phase
+    _phase = None
     for k, c in list(_channels.items()):
         if c is not None:
             try:
