@@ -10,6 +10,7 @@
 所有音效在启动时一次性合成好，运行时只是 play()。
 """
 import array
+import io
 import math
 import random
 
@@ -356,6 +357,28 @@ def _build():
 # ----------------------------------------------------------------------
 # 对外接口
 # ----------------------------------------------------------------------
+CONFIG_FILE = "audio_device.cfg"
+
+
+def saved_device():
+    """读取上次选中的设备名（没有就返回 None）。"""
+    try:
+        with io.open(CONFIG_FILE, encoding="utf-8") as f:
+            name = f.read().strip()
+        return name or None
+    except Exception:
+        return None
+
+
+def save_device(name):
+    """记住设备名；空字符串表示"系统默认"。"""
+    try:
+        with io.open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            f.write(name or "")
+    except Exception:
+        pass
+
+
 def list_devices():
     """列出可用的播放设备名。"""
     try:

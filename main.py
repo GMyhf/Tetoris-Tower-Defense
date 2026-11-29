@@ -29,6 +29,8 @@ class Game:
                  audio_device=None):
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
+        if audio_device is None:
+            audio_device = audio.saved_device()
         _ok = audio.init(audio_device)
         try:
             import pygame as _pg
@@ -596,6 +598,7 @@ class Game:
                         self._audio_idx = (self._audio_idx + 1) % len(names)
                         name = names[self._audio_idx]
                         audio.reinit(name)
+                        audio.save_device(name)
                         music.restart()
                         audio.play("buy")
                         self._show_toast(f"音频设备：{name}")
