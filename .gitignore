@@ -9,7 +9,6 @@ __pycache__/
 *.pyc
 .venv/
 
-# 曲库：只保留游戏用的两首 BGM，其余（原始 npy、测试片段）忽略
+# 曲库：只保留游戏用的这一首 BGM，其余（原始 npy、测试片段、转换实验）忽略
 music_user/*
-!music_user/bgm_battle.wav
-!music_user/bgm_boss.wav
+!music_user/bgm_runengon.wav

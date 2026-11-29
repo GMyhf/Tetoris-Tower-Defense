@@ -18,35 +18,9 @@ SR = 44100
 MUSIC_VOLUME = 0.42
 # 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
 # 不存在就退回程序合成的芯片曲。
-# 第一遍播放的版本（带缓慢加速的前奏）
-FILE_FIRST = {
-    "battle": os.path.join("music_user", "bgm_battle.wav"),
-    "boss": os.path.join("music_user", "bgm_boss.wav"),
-}
-# 之后一直循环的版本（去掉前奏，衔接更顺）
-FILE_LOOP = {
-    "battle": os.path.join("music_user", "bgm_battle_2.wav"),
-    "boss": os.path.join("music_user", "bgm_boss.wav"),
-}
-TAIL = 0.30
+# 背景音乐：一首原速曲子无限循环（文件不存在时退回程序合成的芯片曲）
+BGM_FILE = os.path.join("music_user", "bgm_runengon.wav")
 
-_SEMI = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7,
-         "G#": 8, "A": 9, "A#": 10, "B": 11}
-
-
-def midi(name):
-    """音名 → MIDI 号，例如 'A#4' → 70。"""
-    return _SEMI[name[:-1]] + (int(name[-1]) + 1) * 12
-
-
-def freq(m):
-    return 440.0 * 2.0 ** ((m - 69) / 12.0)
-
-
-# ----------------------------------------------------------------------
-# 乐谱（每小节 8 个八分音符；None 表示延音/休止）
-# ----------------------------------------------------------------------
-# 和弦循环：Dm | Bb | C | F
 BATTLE = {
     "bpm": 140,
     "balance": [
@@ -267,6 +241,7 @@ _muted = False
 _vol = MUSIC_VOLUME
 _file_volume = 0.55
 _phase = None
+_started = False
 
 
 def _load(name):
@@ -311,93 +286,44 @@ def _play_now(name):
             _channels.pop(k, None)
 
 
-def _play_file(path, loops=-1):
-    """流式播放音频文件（不占内存）。loops=-1 无限循环，0 只放一遍。"""
+def _play_file(path):
+    """流式播放音频文件（不占内存），无限循环。"""
     try:
         pygame.mixer.music.load(path)
         pygame.mixer.music.set_volume(0.0 if _muted else _file_volume)
-        pygame.mixer.music.play(loops)
+        pygame.mixer.music.play(-1)
         return True
     except Exception:
         return False
 
 
 def tick():
-    """每帧调用：第一遍放完后，切到循环版。"""
-    global _phase
-    if _phase != "first":
-        return
-    try:
-        if not pygame.mixer.music.get_busy():
-            loop = FILE_LOOP.get(_current)
-            if loop and os.path.exists(loop) and _play_file(loop, -1):
-                _phase = "loop"
-            else:
-                _phase = None
-    except Exception:
-        _phase = None
+    """游戏里只放一首循环曲，无需切歌；保留这个空实现兼容调用。"""
 
 
 def set_track(name):
-    """切换曲目（battle / boss）。有成品文件就播文件，否则渲染芯片曲。"""
-    global _current, _phase
-    if _current == name:
-        return
-    _current = name
+    """兼容旧调用：现在只有一首曲子，切换无效果。"""
+    start()
 
-    first = FILE_FIRST.get(name)
-    loop = FILE_LOOP.get(name)
-    if first and os.path.exists(first):
-        for c in _channels.values():
-            if c is not None:
-                try:
-                    c.fadeout(300)
-                except Exception:
-                    pass
-        _channels.clear()
-        if loop and loop != first and _play_file(first, 0):
-            _phase = "first"          # 第一遍：带前奏，只放一次
-            return
-        if _play_file(first, -1):
-            _phase = "loop"
-            return
 
-    if name in _sounds:
-        _play_now(name)
-    else:
-        threading.Thread(target=_load, args=(name,), daemon=True).start()
+def restart():
+    """切换音频设备后重新开始播放。"""
+    global _started, _current
+    _started = False
+    _current = None
+    start()
 
 
 def start():
-    set_track("battle")
-
-
-def pause():
-    """暂停背景音乐（暂停菜单打开时）。"""
-    try:
-        pygame.mixer.music.pause()
-    except Exception:
-        pass
-    for c in _channels.values():
-        if c is not None:
-            try:
-                c.pause()
-            except Exception:
-                pass
-
-
-def resume():
-    """恢复背景音乐。"""
-    try:
-        pygame.mixer.music.unpause()
-    except Exception:
-        pass
-    for c in _channels.values():
-        if c is not None:
-            try:
-                c.unpause()
-            except Exception:
-                pass
+    """开始循环播放背景音乐。"""
+    global _started
+    if _started:
+        return
+    _started = True
+    if os.path.exists(BGM_FILE) and _play_file(BGM_FILE):
+        return
+    # 没有音频文件 → 用程序合成的芯片曲兜底
+    threading.Thread(target=_load, args=("battle",), daemon=True).start()
 
 
 def set_muted(flag):

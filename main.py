@@ -390,15 +390,6 @@ class Game:
             self.particles[:] = [p for p in self.particles if p["life"] > 0]
             return
 
-        music.tick()
-
-        # Boss 波 / 预警期间换成 Boss 曲，其它时候是战斗曲
-        if (self.combat.boss_warning
-                or self.combat.wave in C.BOSS_WAVES):
-            music.set_track("boss")
-        else:
-            music.set_track("battle")
-
         self.combat.update(dt)
         for name in self.combat.take_events():
             audio.play(name)
