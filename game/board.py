@@ -366,12 +366,25 @@ class Board:
 
         return None
 
-    def upgrade(self, cells):
-        """被合体覆盖的格子全部升星。"""
+    def upgrade(self, cells, piece_star=1):
+        """被覆盖的格子升星。
+
+        规则：取「场上方块星级」和「落下方块星级」中较高的 +1。
+        所以 1★ + 2★ → 3★，2★ + 2★ → 3★，5★ + 3★ → 6★。
+        """
         for c in cells:
             info = self.blocks.get(c)
             if info:
-                info["star"] = min(C.STAR_MAX, info["star"] + 1)
+                best = max(info["star"], piece_star)
+                info["star"] = min(C.STAR_MAX, best + 1)
+
+    def preview_star(self, cells, piece_star=1):
+        """预览这次合体后会是几星（给提示文字用）。"""
+        for c in cells:
+            info = self.blocks.get(c)
+            if info:
+                return min(C.STAR_MAX, max(info["star"], piece_star) + 1)
+        return piece_star
 
     def remove_cell(self, x, y):
         """拆掉一格（独立塔），返回原本的信息；没东西就返回 None。"""
