@@ -2,20 +2,33 @@
 title Tower Defense Tetris
 cd /d "%~dp0"
 
-if not exist ".venv\Scripts\pythonw.exe" (
-    echo [1/2] Creating virtual environment...
-    python -m venv .venv
-    if errorlevel 1 goto FAIL
-    echo [2/2] Installing dependencies...
-    ".venv\Scripts\python.exe" -m pip install -r requirements.txt
-    if errorlevel 1 goto FAIL
+if exist ".venv\Scripts\pythonw.exe" goto RUN
+
+echo.
+echo ================================================
+echo   First run: setting up the Python environment
+echo   (needs internet, about 1-2 minutes)
+echo ================================================
+echo.
+
+where py >nul 2>nul
+if %errorlevel%==0 (
+    py -3 setup_env.py
+) else (
+    python setup_env.py
 )
 
+if errorlevel 1 goto FAIL
+if not exist ".venv\Scripts\pythonw.exe" goto FAIL
+
+:RUN
 start "" ".venv\Scripts\pythonw.exe" main.py
 exit /b 0
 
 :FAIL
 echo.
-echo Setup failed. Please install Python 3.10+ and add it to PATH.
+echo Setup failed. Please read the messages above.
+echo See the guide for details.
+echo.
 pause
 exit /b 1
