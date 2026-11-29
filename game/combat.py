@@ -1,4 +1,4 @@
-﻿"""战斗系统：塔、怪物、波次。
+"""战斗系统：塔、怪物、波次。
 
 设计要点：
   · 塔是"每格一个"，直接读 board.blocks 里的 kind / star
@@ -110,6 +110,9 @@ class Combat:
         return [m for _, m in cand[:limit]]
 
     def _sfx(self, name):
+        # 同一帧只记一次：几十座塔同时开火时不必塞几十条相同事件
+        if name in self.sfx:
+            return
         self.sfx.append(name)
 
     def take_events(self):
@@ -170,6 +173,7 @@ class Combat:
             if self.hp < self.core_max_hp:
                 self.hp = min(self.core_max_hp, self.hp - dmg)
                 info["cd"] = cd
+                self._sfx("shot_heal")
                 self.beams.append((cx, cy, cx, cy - 0.6, 0.25, 0.25, "heal",
                                    (120, 240, 160)))
             return
@@ -186,6 +190,7 @@ class Combat:
                 return
             tgt = t[0]
             dist = math.hypot(tgt.x - cx, tgt.y - cy)
+            self._sfx("shot_catapult")
             self.shells.append({
                 "sx": cx, "sy": cy, "tx": tgt.x, "ty": tgt.y,
                 "x": cx, "y": cy, "vx": 0.0, "vy": 0.0,
@@ -220,6 +225,7 @@ class Combat:
             color, life, style = (120, 240, 160), 0.25, "heal"
         else:
             color, life, style = (150, 210, 255), 0.10, "tracer"
+        self._sfx("shot_" + info["kind"])
         for t in targets:
             self.beams.append((cx, cy, t.x, t.y, life, life, style, color))
         info["cd"] = cd
@@ -262,6 +268,7 @@ class Combat:
                     best, nxt = dist, m
             cur = nxt
 
+        self._sfx("shot_tesla")
         prev = (cx, cy)
         for m in hit:
             self.beams.append((prev[0], prev[1], m.x, m.y, 0.16, 0.16, "chain",

@@ -25,6 +25,14 @@ _MIN_GAP = {                 # 同一个音效的最小触发间隔（秒），�
     "hurt": 0.12,
     "place": 0.05,
     "buy": 0.05,
+    # 攻击音效：塔一多就会同时开火，间隔必须够大
+    "shot_rifle": 0.10,
+    "shot_sniper": 0.22,
+    "shot_flamer": 0.16,
+    "shot_frost": 0.18,
+    "shot_tesla": 0.16,
+    "shot_catapult": 0.18,
+    "shot_heal": 0.55,
 }
 
 _rnd = random.Random(7)
@@ -153,6 +161,37 @@ def _build():
     # 胜利：四音号角
     s["win"] = _arp([523, 659, 784, 1046, 1318], step=0.075, amp=0.30,
                     duty=0.5, tail=0.34)
+    # ---- 七种塔的攻击音（都很短，音量偏低，避免叠起来吵） ----
+    # 步枪：干脆的"pew"——噪声尖头 + 快速下滑脉冲
+    s["shot_rifle"] = _mix(
+        _noise(0.03, 0.16, release=0.06),
+        _slide(1500, 620, 0.07, 0.16, 0.25, release=0.25))
+    # 狙击：更沉更长，带一点金属尾音
+    s["shot_sniper"] = _mix(
+        _noise(0.06, 0.20, release=0.10),
+        _slide(900, 140, 0.16, 0.18, 0.25, release=0.5),
+        _arp([1760, 1318], step=0.03, amp=0.10, duty=0.25, tail=0.05))
+    # 火焰：低频"呼"的一声 + 持续噪声（像火舌喷出）
+    s["shot_flamer"] = _mix(
+        _noise(0.20, 0.13, release=0.35),
+        _slide(200, 90, 0.16, 0.14, 0.5, release=0.6))
+    # 冰冻：清脆的高音结晶
+    s["shot_frost"] = _mix(
+        _arp([2093, 1568, 2637], step=0.028, amp=0.12, duty=0.125, tail=0.06),
+        _noise(0.03, 0.06, release=0.05))
+    # 电磁：电流嘶嘶——一串极短的随机高频脉冲 + 噼啪噪声
+    _tesla = []
+    for i in range(7):
+        f = 700 + (i % 3) * 520 + _rnd.randint(-90, 90)
+        _tesla.extend(_pulse(f, 0.014, 0.13, 0.125, release=0.2))
+    s["shot_tesla"] = _mix(_tesla, _noise(0.10, 0.07, release=0.12))
+    # 投石：发射时的闷"咚"+ 一点木头质感
+    s["shot_catapult"] = _mix(
+        _slide(260, 110, 0.10, 0.18, 0.5, release=0.35),
+        _noise(0.05, 0.08, release=0.06))
+    # 治疗：柔和的高音小铃铛（很轻）
+    s["shot_heal"] = _arp([1568, 2093], step=0.04, amp=0.08, duty=0.125, tail=0.10)
+
     # 失败：下行三音
     s["lose"] = _arp([440, 349, 262, 196], step=0.10, amp=0.30, duty=0.5, tail=0.40)
     return {k: pygame.mixer.Sound(buffer=_pcm(v)) for k, v in s.items()}
