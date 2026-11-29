@@ -263,7 +263,7 @@ class Game:
             # 合体：方块本身不占位置，下方被完全覆盖的那组格子全体升星
             self.board.upgrade(merge)
             self.merged += 1
-            self._float("合体 +1★", p, (255, 205, 90))
+            self._float("升级 +1★", p, (255, 205, 90))
             audio.play("merge")
         elif ok:
             self.board.place(p, p.x, p.y)

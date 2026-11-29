@@ -977,7 +977,7 @@ def draw_ghost(surf, board, piece):
                              width=3, border_radius=4)
         left = min(x for x, _ in merge)
         top = min(y for _, y in merge)
-        img = get_font(16, True).render("合体！", True, (255, 232, 140))
+        img = get_font(16, True).render("升级！", True, (255, 232, 140))
         bx, by = left * C.CELL, top * C.CELL - 26
         badge = pygame.Rect(bx - 4, by - 3, img.get_width() + 8, img.get_height() + 6)
         layer = pygame.Surface(badge.size, pygame.SRCALPHA)
