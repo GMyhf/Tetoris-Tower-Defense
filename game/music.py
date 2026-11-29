@@ -9,7 +9,10 @@
 A 小调，120 BPM，8 小节循环（16 秒）。为免卡住启动，渲染放在后台线程。
 """
 import array
+import glob
 import math
+import os
+import random
 import threading
 
 import pygame
@@ -21,6 +24,8 @@ BARS = 8
 TOTAL_STEPS = BARS * 16
 TAIL = 0.35                      # 尾部留一点，循环衔接不突兀
 MUSIC_VOLUME = 0.42
+USER_VOLUME = 0.50           # 用户曲库的音量
+USER_DIR = "music_user"      # 转换好的 8-bit 曲子放这里
 
 _rnd = None
 _sound = None
@@ -29,6 +34,8 @@ _started = False
 _thread = None
 _muted = False
 _ready_flag = False
+_current_user = None
+
 
 
 # ----------------------------------------------------------------------
@@ -236,14 +243,43 @@ def _worker():
         _ready_flag = True
     except Exception:
         _ready_flag = False
+_current_user = None
+
+
+
+def user_tracks():
+    """music_user/ 下所有 wav。"""
+    try:
+        return sorted(glob.glob(os.path.join(USER_DIR, "*.wav")))
+    except Exception:
+        return []
+
+
+def _play_user(path):
+    """用 mixer.music 流式播放（不占内存），随机选中的那首循环。"""
+    global _ready_flag, _current_user
+    try:
+        pygame.mixer.music.load(path)
+        pygame.mixer.music.set_volume(0.0 if _muted else USER_VOLUME)
+        pygame.mixer.music.play(-1)
+        _current_user = path
+        _ready_flag = True
+    except Exception:
+        _ready_flag = False
+_current_user = None
+
 
 
 def start():
-    """开始循环播放（后台渲染，不卡启动）。"""
+    """开始播放背景音乐：有用户曲库就随机选一首，否则用内置的芯片曲。"""
     global _started, _thread
     if _started:
         return
     _started = True
+    tracks = user_tracks()
+    if tracks:
+        _play_user(random.choice(tracks))
+        return
     _thread = threading.Thread(target=_worker, daemon=True)
     _thread.start()
 
@@ -264,6 +300,10 @@ def restart():
 def set_muted(flag):
     global _muted
     _muted = flag
+    try:
+        pygame.mixer.music.set_volume(0.0 if flag else USER_VOLUME)
+    except Exception:
+        pass
     if _channel is not None:
         try:
             _channel.set_volume(0.0 if flag else MUSIC_VOLUME)
@@ -277,6 +317,10 @@ def is_ready():
 
 def stop():
     global _started
+    try:
+        pygame.mixer.music.stop()
+    except Exception:
+        pass
     if _channel is not None:
         try:
             _channel.stop()

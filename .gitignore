@@ -5,6 +5,7 @@ audio_device.cfg
 run_out.log
 run_err.log
 sounds_preview/
+music_user/
 __pycache__/
 *.pyc
 .venv/

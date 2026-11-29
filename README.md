@@ -200,7 +200,20 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 | 普通 | 1000 | ×1.00 | ×1.00 | ×1.00 |
 | 困难 | 750 | ×1.20 | ×1.15 | ×0.85 |
 
-## 音效
+'## 背景音乐
+
+`music_user/` 里放 8-bit 版 wav，进入游戏时**随机选一首循环播放**；目录为空时用内置的程序合成芯片曲。
+
+把 mp3 转成 8-bit 版：
+
+```bat
+.venv\\Scripts\\python.exe tools\\make_chiptune.py "曲子.mp3" [--speed 0.85] [--levels 6]
+```
+
+转换流程：降速（BPM 一起降）→ 降采样 16kHz → 量化 8 级 → 采样保持 → 轻低通。
+需要 numpy（仅此工具；游戏本身零依赖）。`music_user/` 不进仓库。
+
+## 音效'
 
 **没有任何音频文件**——11 个音效全部是启动时用波形合成出来的 **chiptune 音色**（脉冲波 + 快速琶音 + 采样保持降频），
 直接拼成 16 位立体声 PCM 交给 `pygame.mixer`，合成一次约 0.1 秒。
@@ -257,11 +270,11 @@ game/
   board.py             网格、落位判定、合体、消行
   combat.py            塔开火、怪物行为、波次、Boss、金币
   view.py              全部绘制：世界、怪物、特效、HUD、商店、横幅
-  audio.py             程序化音效合成（无音频资源）
+  audio.py             程序化音效合成（无音频资源）\n  music.py             背景音乐：内置芯片曲 + 用户曲库随机播放
 tools/
   smoke_test.py        自检（规则 / 渲染 / 输入 / 战斗 / 控制，共 39 项）
   balance_bot.py       自动试玩机器人，用来看数值平衡
-  soak_test.py         长时间自动试玩，用来复现随机崩溃
+  soak_test.py         长时间自动试玩，用来复现随机崩溃\n  make_chiptune.py     mp3 → 8-bit 版（离线工具，需要 numpy）
 physics_demo.py        pymunk 真刚体对照实验（见文末）
 规则说明书.md          完整规则文档（含公式与判定细节）
 使用说明.md            运行与操作说明
