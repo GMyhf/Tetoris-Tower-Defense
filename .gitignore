@@ -5,7 +5,11 @@ audio_device.cfg
 run_out.log
 run_err.log
 sounds_preview/
-music_user/
 __pycache__/
 *.pyc
 .venv/
+
+# 曲库：只保留游戏用的两首 BGM，其余（原始 npy、测试片段）忽略
+music_user/*
+!music_user/bgm_battle.wav
+!music_user/bgm_boss.wav

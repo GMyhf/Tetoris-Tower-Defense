@@ -346,3 +346,14 @@ physics_demo.py        pymunk 真刚体对照实验（见文末）
 3. 帧率不稳（pymunk 需要更长的时间步，和 60 FPS 渲染打架）
 
 所以最终改成了**格子化的离散模拟**：规则确定、可预测、可复盘。
+
+---
+
+## 音乐版权
+
+游戏背景音乐为 **antiPLUR - Runengon**（降速至 0.75× / 0.90× 作为战斗曲 / Boss 曲）。
+
+- 原作版权归 **antiPLUR** 所有
+- 本项目**不盈利**，使用已获得作者授权
+- 曲目文件位于 music_user/bgm_battle.wav、music_user/bgm_boss.wav
+- 如需替换，用 	ools/timestretch.py 生成同格式的 wav 即可
