@@ -1105,7 +1105,7 @@ def draw_title(surf, t, diff_key="normal", endless=False):
     mode = "无尽模式" if endless else "关卡模式（20 波）"
     mode_col = (255, 170, 110) if endless else (150, 200, 255)
     text(surf, mode, (C.WIDTH // 2, 448), 19, mode_col, bold=True, align="center")
-    hint = "看你能撑多久" if endless else "20 波通关"
+    hint = "无限怪潮，战至终章！" if endless else "20 波通关"
     text(surf, hint, (C.WIDTH // 2, 472), 13, C.TEXT_DIM, align="center")
 
     text(surf, "← → 难度　　↑ ↓ 模式", (C.WIDTH // 2, 496), 14,
