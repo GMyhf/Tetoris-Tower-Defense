@@ -202,7 +202,23 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 
 '## 背景音乐
 
-两首程序合成的芯片曲，**没有任何音频文件**：
+支持两种模式，自动选择：
+
+**① 成品音频（可选，需自己生成）**
+
+把源文件放到本地，用脚本生成降速版：
+
+`at
+.venv\Scripts\python.exe tools\timestretch.py 源文件.mp3 music_user/bgm_battle.wav 0.75
+.venv\Scripts\python.exe tools\timestretch.py 源文件.mp3 music_user/bgm_boss.wav 0.90
+`
+
+music_user/ 是 .gitignore 的本地目录——**仓库里不包含任何音频文件**，
+克隆下来直接跑会走模式 ②。
+
+**② 内置芯片曲（默认，零文件）**
+
+两首程序合成的芯片曲：
 
 | 曲目 | 速度 | 用途 |
 |---|---|---|
