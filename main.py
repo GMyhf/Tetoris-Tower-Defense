@@ -31,8 +31,8 @@ class Game:
         return C.DIFFICULTY[key]
 
     def _best_key(self):
-        """最高分分开存：无尽模式一份，关卡模式一份。"""
-        return "best_endless" if self.endless else "best"
+        """最高分只有无尽模式才记（关卡模式只看通没通关）。"""
+        return "best_endless" if self.endless else None
 
     def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0,
                  audio_device=None, endless=False):
@@ -74,7 +74,7 @@ class Game:
         self.endless = endless
         # 音量设置（音效 / 音乐分开）
         self.vol = settings.load()
-        self.best = int(self.vol.get(self._best_key(), 0))
+        self.best = int(self.vol.get(self._best_key() or "-", 0))
         audio.set_volume(self.vol["sfx"])
         music.set_volume(self.vol["music"])
         self.end_handled = False
@@ -631,9 +631,10 @@ class Game:
 
     def reset(self):
         self.end_handled = False
-        if self.combat.score > self.best:
+        key = self._best_key()
+        if key and self.combat.score > self.best:
             self.best = self.combat.score
-            self.vol[self._best_key()] = self.best
+            self.vol[key] = self.best
             settings.save(self.vol)
         self.board = Board()
         self.combat = Combat(self.board, self.rng,
@@ -663,7 +664,7 @@ class Game:
                 if event.key in (pygame.K_UP, pygame.K_DOWN):
                     self.endless = not self.endless
                     music.set_shuffle(self.endless)
-                    self.best = int(self.vol.get(self._best_key(), 0))
+                    self.best = int(self.vol.get(self._best_key() or "-", 0))
                 elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     step = -1 if event.key == pygame.K_LEFT else 1
                     i = C.DIFFICULTY_ORDER.index(self.diff_key)

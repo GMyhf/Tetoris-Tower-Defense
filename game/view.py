@@ -1121,10 +1121,7 @@ def draw_title(surf, t, diff_key="normal", endless=False):
                  (255, 236, 170) if active else C.TEXT_DIM, bold=active,
                  align="center")
 
-    if endless:
-        text(surf, "无尽模式不选难度（固定为普通数值）", (C.WIDTH // 2, 420), 16,
-             (150, 140, 130), align="center")
-    else:
+    if not endless:
         text(surf, C.DIFFICULTY[diff_key]["desc"], (C.WIDTH // 2, 420), 16,
              C.TEXT_DIM, align="center")
 
@@ -1302,11 +1299,15 @@ def draw_hud(surf, state):
         _baseline_text(surf, f"/{state['wave_total']}", box.x + 16 + w1 + 8, base,
                        18, C.TEXT_DIM, bold=True)
 
-    # 分数：单独一行（左边小标签 + 右边大数字），和下面的消行信息分开
-    score = state.get("score", 0)
-    text(surf, "分数", (box.x + 16, box.bottom + 14), 13, C.TEXT_DIM)
-    text(surf, f"{score:,}", (box.right - 16, box.bottom + 6), 24,
-         (255, 226, 140), bold=True, align="right")
+    # 分数只在无尽模式显示（关卡模式没有最高分，分数也不展示）
+    if state.get("endless"):
+        score = state.get("score", 0)
+        text(surf, "分数", (box.x + 16, box.bottom + 14), 13, C.TEXT_DIM)
+        text(surf, f"{score:,}", (box.right - 16, box.bottom + 6), 24,
+             (255, 226, 140), bold=True, align="right")
+        clears_y = box.bottom + 52
+    else:
+        clears_y = box.bottom + 14
 
     # 分隔线
     pygame.draw.line(surf, (48, 56, 74), (box.x + 16, box.y + 74),
@@ -1334,7 +1335,7 @@ def draw_hud(surf, state):
         if getattr(combat, "clears", 0) > 0:
             mult = combat.damage_mult()
             _baseline_text(surf, f"消行 {combat.clears} · 伤害 ×{mult:.2f}",
-                           box.x + 16, box.bottom + 52, 14, (255, 210, 130))
+                           box.x + 16, clears_y, 14, (255, 210, 130))
 
         if combat.state == "ready" and combat.wave == 0:
             _baseline_text(surf, "准备时间", label_x, box.y + 130, 14, C.TEXT_DIM)
@@ -1377,12 +1378,16 @@ def draw_hud(surf, state):
             big, sub, col = "守住全部波次", f"共 {combat.wave} 波", (120, 230, 150)
         text(surf, big, (C.WIDTH // 2, C.HEIGHT // 2 - 60), 44, col, bold=True, align="center")
         text(surf, sub, (C.WIDTH // 2, C.HEIGHT // 2), 20, C.TEXT, align="center")
-        sc = state.get("score", 0)
-        best = state.get("best", 0)
-        text(surf, f"分数 {sc:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 34), 24,
-             (255, 226, 140), bold=True, align="center")
-        if best:
-            text(surf, f"最高 {best:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 64), 16,
+        if state.get("endless"):
+            sc = state.get("score", 0)
+            best = state.get("best", 0)
+            text(surf, f"分数 {sc:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 34), 24,
+                 (255, 226, 140), bold=True, align="center")
+            if best:
+                text(surf, f"最高 {best:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 64),
+                     16, C.TEXT_DIM, align="center")
+            text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 96), 18,
                  C.TEXT_DIM, align="center")
-        text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 96), 18,
-             C.TEXT_DIM, align="center")
+        else:
+            text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 44), 18,
+                 C.TEXT_DIM, align="center")
