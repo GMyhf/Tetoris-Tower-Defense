@@ -49,7 +49,7 @@ class Monster:
 
 
 class Combat:
-    def __init__(self, board, rng=None, params=None):
+    def __init__(self, board, rng=None, params=None, endless=False):
         self.board = board
         self.rng = rng or random.Random()
 
@@ -57,6 +57,9 @@ class Combat:
         self.core_turrets = []   # 消行时被吸进核心的塔（不占格子，照常开火）
         self.sfx = []            # 待播的音效事件，由 main 每帧取走
         self.clears = 0          # 累计消行次数（决定全局伤害倍率）
+        self.endless = endless   # 无尽模式：没有通关条件
+        self.score = 0           # 得分（击杀 / 守波 / 消行）
+        self.scored_texts = []   # 飘分用（由 main 消费）
         self.beams = []          # (x1, y1, x2, y2, life, color)
         self.shocks = []         # Boss 砸地的冲击波 (x, y, life, max_life)
         self.shells = []         # 投石车的抛射物
@@ -123,6 +126,8 @@ class Combat:
 
     def register_clears(self, rows):
         self.clears += rows
+        # 消行计分：越后期越值钱，鼓励在后期继续凑整行
+        self.score += C.SCORE_CLEAR_RATE * rows * max(1, self.wave)
 
     def damage_mult(self):
         """消行奖励：e 式收敛 × 缓慢线性增长。
@@ -135,12 +140,23 @@ class Combat:
         if k <= 0:
             return 1.0
         base = (1.0 + C.CLEAR_MULT_A / k) ** k
-        return min(C.CLEAR_MULT_CAP, base * (1.0 + C.CLEAR_MULT_B * k))
+        total = base * (1.0 + C.CLEAR_MULT_B * k)
+        # 无尽模式不封顶——否则"无限"就没有意义
+        if self.endless:
+            return total
+        return min(C.CLEAR_MULT_CAP, total)
 
     def absorb(self, info):
         """消行时把那一行的塔吸进核心：不占格子，但继续输出。"""
-        self.core_turrets.append({"kind": info["kind"],
-                                  "star": info.get("star", 1),
+        kind = info["kind"]
+        star = info.get("star", 1)
+        # 同类型同星级的合并成一"组"，count 表示叠加了几座塔：
+        # 无尽模式后期可能有几百座塔进核心，逐个开火会卡死也会吵死。
+        for t in self.core_turrets:
+            if t["kind"] == kind and t["star"] == star:
+                t["count"] += 1
+                return
+        self.core_turrets.append({"kind": kind, "star": star, "count": 1,
                                   "cd": 0.0, "absorbed": True})
 
     def _tick_towers(self, dt):
@@ -167,6 +183,7 @@ class Combat:
         reach, cd, dmg = self._tower_stats(info)
         if info.get("absorbed"):
             dmg *= C.CORE_ABSORB_RATE      # 吸进核心后略微打折
+            dmg *= info.get("count", 1)    # 合并组：N 座塔叠在一起算
         dmg *= self.damage_mult()          # 消行带来的全局伤害加成
 
         if info["kind"] == "heal":
@@ -377,7 +394,7 @@ class Combat:
             return
 
         m.attack_timer = m.cd
-        dmg = m.dmg * self.params["dmg"]
+        dmg = m.dmg * self.params["dmg"] * self._dmg_mult(self.wave)
 
         # Boss 技能：砸地 —— 贴着核心时每隔一段时间来一次重击
         if m.kind == "boss":
@@ -417,6 +434,11 @@ class Combat:
                 m.alive = False
                 self.kills += 1
                 self.gold_banked += int(C.MONSTER[m.kind]["gold"] * self.params["gold"])
+                # 计分：大体型 / 高血量的怪给分更多
+                gained = int(m.max_hp * C.SCORE_KILL_RATE)
+                if gained > 0:
+                    self.score += gained
+                    self.scored_texts.append((m.x, m.y, gained))
             elif m.alive:
                 alive.append(m)
         self.monsters = alive
@@ -424,8 +446,13 @@ class Combat:
     # ------------------------------------------------------------------
     # 波次
     # ------------------------------------------------------------------
+    def _is_boss_wave(self, wave):
+        if self.endless:
+            return wave % C.ENDLESS["boss_every"] == 0
+        return wave in C.BOSS_WAVES
+
     def _wave_composition(self, wave):
-        if wave in C.BOSS_WAVES:
+        if self._is_boss_wave(wave):
             escorts = ["walk"] * C.BOSS_ESCORTS
             if wave >= 7:
                 escorts[-2:] = ["fly", "ranged"]
@@ -438,16 +465,29 @@ class Combat:
         if wave >= 9:
             pool.append("armor")                # 装甲怪：逼玩家换高阶塔
         n = C.WAVE_BASE_COUNT + C.WAVE_COUNT_STEP * (wave - 1)
+        if self.endless:
+            n = min(n, C.ENDLESS["count_cap"])
         return [self.rng.choice(pool) for _ in range(n)]
 
     def _hp_mult(self, wave):
         """血量倍率：线性 + 二次项，越往后涨得越快。
 
-        第 1 波 1.0 倍，第 10 波约 3.6 倍，第 20 波约 8.8 倍。
+        关卡模式第 20 波约 54 倍；
+        无尽模式用更缓的曲线（场地和塔数增长有限，涨太快会直接劝退）。
         """
         n = max(0, wave - 1)
-        base = 1.0 + C.WAVE_HP_STEP * n + C.WAVE_HP_QUAD * n * n
+        if self.endless:
+            e = C.ENDLESS
+            base = 1.0 + e["hp_step"] * n + e["hp_quad"] * n * n
+        else:
+            base = 1.0 + C.WAVE_HP_STEP * n + C.WAVE_HP_QUAD * n * n
         return base * self.params["mhp"]
+
+    def _dmg_mult(self, wave):
+        """怪物伤害倍率：关卡模式恒为 1，无尽模式缓慢上涨。"""
+        if not self.endless:
+            return 1.0
+        return 1.0 + C.ENDLESS["dmg_step"] * max(0, wave - 1)
 
     def _spawn(self, kind):
         side = self.rng.choice([-1, 1])
@@ -477,7 +517,7 @@ class Combat:
         if self.state in ("ready", "cleared"):
             self.gap_timer -= dt
             if self.gap_timer <= 0:
-                if self.wave >= C.WAVE_TOTAL:
+                if not self.endless and self.wave >= C.WAVE_TOTAL:
                     self.state = "won"
                     self._sfx("win")
                     return
@@ -508,8 +548,9 @@ class Combat:
             self.gold_banked += int((C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave)
                                    * self.params["gold"])
             self.state = "cleared"
+            self.score += C.SCORE_WAVE_RATE * self.wave
             self._sfx("clearwave")
-            if (self.wave + 1) in C.BOSS_WAVES:
+            if self._is_boss_wave(self.wave + 1):
                 self._sfx("warn")
             nxt = self.wave + 1
             # Boss 波之前多给一点准备时间，配合预警横幅

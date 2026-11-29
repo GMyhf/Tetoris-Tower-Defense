@@ -1040,7 +1040,7 @@ def _baseline_text(surf, s, x, baseline, size, color, bold=False):
     return img.get_width()
 
 
-def draw_title(surf, t, diff_key="normal"):
+def draw_title(surf, t, diff_key="normal", endless=False):
     """开始界面：标题 + 飘落的方块装饰 + 开始提示。"""
     surf.fill(C.BG)
 
@@ -1100,15 +1100,23 @@ def draw_title(surf, t, diff_key="normal"):
 
     text(surf, C.DIFFICULTY[diff_key]["desc"], (C.WIDTH // 2, 420), 16,
          C.TEXT_DIM, align="center")
-    text(surf, "← → 切换难度", (C.WIDTH // 2, 444), 15, (120, 130, 152),
-         align="center")
+
+    # 模式：↑↓ 切换
+    mode = "无尽模式" if endless else "关卡模式（20 波）"
+    mode_col = (255, 170, 110) if endless else (150, 200, 255)
+    text(surf, mode, (C.WIDTH // 2, 448), 19, mode_col, bold=True, align="center")
+    hint = "无限波次 · 比分数" if endless else "20 波通关"
+    text(surf, hint, (C.WIDTH // 2, 472), 13, C.TEXT_DIM, align="center")
+
+    text(surf, "← → 难度　　↑ ↓ 模式", (C.WIDTH // 2, 496), 14,
+         (120, 130, 152), align="center")
 
     if int(t * 1.8) % 2 == 0:
-        text(surf, "按 空格 开始", (C.WIDTH // 2, 490), 26, (255, 236, 170),
+        text(surf, "按 空格 开始", (C.WIDTH // 2, 534), 26, (255, 236, 170),
              bold=True, align="center")
 
     text(surf, "1 / 2 / 3 购买　　← → 移动　　↑ 旋转　　空格 落底",
-         (C.WIDTH // 2, 540), 17, C.TEXT_DIM, align="center")
+         (C.WIDTH // 2, 578), 17, C.TEXT_DIM, align="center")
     text(surf, "ESC 退出", (C.WIDTH // 2, C.HEIGHT - 48), 15, (110, 118, 136),
          align="center")
     text(surf, "计算概论B 课程大作业", (C.WIDTH - 24, C.HEIGHT - 40), 14,
@@ -1256,8 +1264,19 @@ def draw_hud(surf, state):
     base = box.y + 66
     w1 = _baseline_text(surf, str(state["wave"]), box.x + 16, base, 42,
                         (255, 236, 170), bold=True)
-    _baseline_text(surf, f"/{state['wave_total']}", box.x + 16 + w1 + 8, base, 18,
-                   C.TEXT_DIM, bold=True)
+    if state.get("endless"):
+        _baseline_text(surf, "∞", box.x + 16 + w1 + 8, base, 24,
+                       (255, 170, 110), bold=True)
+    else:
+        _baseline_text(surf, f"/{state['wave_total']}", box.x + 16 + w1 + 8, base,
+                       18, C.TEXT_DIM, bold=True)
+
+    # 分数（无尽模式是核心指标，常驻显示）
+    score = state.get("score", 0)
+    text(surf, f"{score:,}", (box.x + 16, box.bottom + 6), 22,
+         (255, 226, 140), bold=True)
+    text(surf, "分数", (box.right - 16, box.bottom + 12), 13,
+         C.TEXT_DIM, align="right")
 
     # 分隔线
     pygame.draw.line(surf, (48, 56, 74), (box.x + 16, box.y + 74),
@@ -1328,5 +1347,12 @@ def draw_hud(surf, state):
             big, sub, col = "守住全部波次", f"共 {combat.wave} 波", (120, 230, 150)
         text(surf, big, (C.WIDTH // 2, C.HEIGHT // 2 - 60), 44, col, bold=True, align="center")
         text(surf, sub, (C.WIDTH // 2, C.HEIGHT // 2), 20, C.TEXT, align="center")
-        text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 40), 18,
+        sc = state.get("score", 0)
+        best = state.get("best", 0)
+        text(surf, f"分数 {sc:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 34), 24,
+             (255, 226, 140), bold=True, align="center")
+        if best:
+            text(surf, f"最高 {best:,}", (C.WIDTH // 2, C.HEIGHT // 2 + 64), 16,
+                 C.TEXT_DIM, align="center")
+        text(surf, "按回车重新开始", (C.WIDTH // 2, C.HEIGHT // 2 + 96), 18,
              C.TEXT_DIM, align="center")

@@ -26,7 +26,7 @@ from game.combat import Combat
 
 class Game:
     def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0,
-                 audio_device=None):
+                 audio_device=None, endless=False):
         pygame.mixer.pre_init(44100, -16, 2, 512)
         pygame.init()
         if audio_device is None:
@@ -62,14 +62,17 @@ class Game:
 
         self.rng = random.Random(seed)
         self.diff_key = C.DEFAULT_DIFFICULTY
+        self.endless = endless
         # 音量设置（音效 / 音乐分开）
         self.vol = settings.load()
+        self.best = int(self.vol.get("best", 0))
         audio.set_volume(self.vol["sfx"])
         music.set_volume(self.vol["music"])
         self.end_handled = False
         self._audio_idx = 0
         self.board = Board()
-        self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
+        self.combat = Combat(self.board, self.rng,
+                             C.DIFFICULTY[self.diff_key], endless=endless)
 
         self.gold = C.START_GOLD
         self.hp = self.combat.core_max_hp
@@ -92,13 +95,6 @@ class Game:
         self.debris = []
 
         self.running = True
-        self.diff_key = C.DEFAULT_DIFFICULTY
-        # 音量设置（音效 / 音乐分开）
-        self.vol = settings.load()
-        audio.set_volume(self.vol["sfx"])
-        music.set_volume(self.vol["music"])
-        self.end_handled = False
-        self._audio_idx = 0
         self.scene = "title"         # title = 开始界面；game = 正式游玩
         self.paused = False
         self.pause_cursor = 0
@@ -343,7 +339,11 @@ class Game:
     # 特效
     # ==================================================================
     def _float(self, s, piece, color):
-        cx, cy = piece.center()
+        # piece 可以是方块对象，也可以是 (x, y) 格坐标（飘分用）
+        if hasattr(piece, "center"):
+            cx, cy = piece.center()
+        else:
+            cx, cy = piece
         self.floaters.append({
             "text": s,
             "x": int(cx * C.CELL),
@@ -390,7 +390,6 @@ class Game:
                 music.stop()      # 胜负提示音由 combat 事件负责，这里只停 BGM
             for name in self.combat.take_events():
                 pass                       # 丢掉残留事件，避免和结算音叠在一起
-            self.gold += self.combat.take_gold()
             self.hp = max(0, int(self.combat.hp))
             if self.rot_flash > 0:
                 self.rot_flash = max(0.0, self.rot_flash - dt)
@@ -402,6 +401,9 @@ class Game:
         self.combat.update(dt)
         for name in self.combat.take_events():
             audio.play(name)
+        while self.combat.scored_texts:
+            sx, sy, sc = self.combat.scored_texts.pop(0)
+            self._float(f"+{sc}", (sx, max(1.0, sy - 1.2)), (255, 226, 140))
         self.gold += self.combat.take_gold()
         self.hp = int(self.combat.hp)
 
@@ -483,6 +485,9 @@ class Game:
             "wave": self.combat.wave,
             "wave_total": C.WAVE_TOTAL,
             "diff": C.DIFFICULTY[self.diff_key]["name"],
+            "score": self.combat.score,
+            "best": self.best,
+            "endless": self.endless,
             "toast": self.toast,
             "sandbox": self.sandbox,
             "combat": self.combat,
@@ -584,8 +589,13 @@ class Game:
 
     def reset(self):
         self.end_handled = False
+        if self.endless and self.combat.score > self.best:
+            self.best = self.combat.score
+            self.vol["best"] = self.best
+            settings.save(self.vol)
         self.board = Board()
-        self.combat = Combat(self.board, self.rng, C.DIFFICULTY[self.diff_key])
+        self.combat = Combat(self.board, self.rng,
+                             C.DIFFICULTY[self.diff_key], endless=self.endless)
         self.gold = C.START_GOLD
         self.hp = self.combat.core_max_hp
         self.particles.clear()
@@ -608,7 +618,9 @@ class Game:
             if event.type == pygame.QUIT:
                 self.running = False
             elif event.type == pygame.KEYDOWN and self.scene == "title":
-                if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                if event.key in (pygame.K_UP, pygame.K_DOWN):
+                    self.endless = not self.endless
+                elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     step = -1 if event.key == pygame.K_LEFT else 1
                     i = C.DIFFICULTY_ORDER.index(self.diff_key)
                     self.diff_key = C.DIFFICULTY_ORDER[
@@ -740,7 +752,7 @@ class Game:
                 self.handle_events()
                 if self.scene == "title":
                     self.title_t += dt
-                    view.draw_title(self.screen, self.title_t, self.diff_key)
+                    view.draw_title(self.screen, self.title_t, self.diff_key, self.endless)
                 else:
                     self.update(dt)
                     self.draw()
@@ -771,6 +783,7 @@ def main():
         prep = 12.0                       # 但先给 12 秒摆塔
 
     sandbox = "--sandbox" in sys.argv      # 调试用，正常游玩一律真实扣费
+    endless = "--endless" in sys.argv      # 命令行直接进无尽模式
 
     # 音频设备：不指定就用系统默认；--list-audio 只打印设备列表
     dev = None
@@ -786,7 +799,7 @@ def main():
         audio._device = dev
 
     Game(seed=seed, sandbox=sandbox, start_wave=start_wave, prep=prep,
-         audio_device=dev).run()
+         audio_device=dev, endless=endless).run()
 
 
 if __name__ == "__main__":
