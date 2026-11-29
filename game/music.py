@@ -357,6 +357,10 @@ def set_volume(v):
                 pass
 
 
+def volume():
+    return _file_volume
+
+
 def stop():
     global _current
     try:

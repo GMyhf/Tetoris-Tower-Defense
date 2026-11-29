@@ -17,7 +17,7 @@ import sys
 
 import pygame
 
-from game import audio, music
+from game import audio, music, settings
 from game import config as C
 from game import pieces, view
 from game.board import Board
@@ -62,6 +62,10 @@ class Game:
 
         self.rng = random.Random(seed)
         self.diff_key = C.DEFAULT_DIFFICULTY
+        # 音量设置（音效 / 音乐分开）
+        self.vol = settings.load()
+        audio.set_volume(self.vol["sfx"])
+        music.set_volume(self.vol["music"])
         self.end_handled = False
         self._audio_idx = 0
         self.board = Board()
@@ -89,6 +93,10 @@ class Game:
 
         self.running = True
         self.diff_key = C.DEFAULT_DIFFICULTY
+        # 音量设置（音效 / 音乐分开）
+        self.vol = settings.load()
+        audio.set_volume(self.vol["sfx"])
+        music.set_volume(self.vol["music"])
         self.end_handled = False
         self._audio_idx = 0
         self.scene = "title"         # title = 开始界面；game = 正式游玩
@@ -612,6 +620,22 @@ class Game:
                     self.paused = True
                     self.pause_cursor = 0
                     music.pause()
+                elif event.key in (pygame.K_MINUS, pygame.K_EQUALS,
+                                   pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
+                    step = -0.1 if event.key in (pygame.K_MINUS,
+                                                 pygame.K_LEFTBRACKET) else 0.1
+                    if event.key in (pygame.K_MINUS, pygame.K_EQUALS):
+                        self.vol["sfx"] = round(
+                            max(0.0, min(1.0, self.vol["sfx"] + step)), 2)
+                        audio.set_volume(self.vol["sfx"])
+                        audio.play("buy")
+                        self._show_toast(f"音效音量 {int(self.vol['sfx'] * 100)}%")
+                    else:
+                        self.vol["music"] = round(
+                            max(0.0, min(1.0, self.vol["music"] + step)), 2)
+                        music.set_volume(self.vol["music"])
+                        self._show_toast(f"音乐音量 {int(self.vol['music'] * 100)}%")
+                    settings.save(self.vol)
                 elif event.key == pygame.K_F1:
                     muted = audio.toggle_mute()
                     music.set_muted(muted)

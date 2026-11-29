@@ -24,6 +24,7 @@ _muted = False
 _device = None
 _sounds = {}
 _last_play = {}
+_sfx_volume = 1.0
 _MIN_GAP = {                 # 同一个音效的最小触发间隔（秒），防止爆音
     "hurt": 0.12,
     "place": 0.05,
@@ -406,6 +407,11 @@ def init(devicename=None):
             _device = "(default)"
         pygame.mixer.set_num_channels(16)
         _sounds = _build()
+        for _snd in _sounds.values():
+            try:
+                _snd.set_volume(_sfx_volume)
+            except Exception:
+                pass
         _ready = True
     except Exception:
         _ready = False
@@ -423,6 +429,21 @@ def reinit(devicename=None):
     _sounds = {}
     _last_play.clear()
     return init(devicename)
+
+
+def set_volume(v):
+    """设置音效整体音量（0~1）。"""
+    global _sfx_volume
+    _sfx_volume = max(0.0, min(1.0, float(v)))
+    for snd in _sounds.values():
+        try:
+            snd.set_volume(_sfx_volume)
+        except Exception:
+            pass
+
+
+def volume():
+    return _sfx_volume
 
 
 def toggle_mute():

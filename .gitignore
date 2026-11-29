@@ -2,6 +2,7 @@
 crash.log
 audio_status.log
 audio_device.cfg
+settings.cfg
 run_out.log
 run_err.log
 sounds_preview/
