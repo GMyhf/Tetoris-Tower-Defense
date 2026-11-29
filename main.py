@@ -620,6 +620,7 @@ class Game:
             elif event.type == pygame.KEYDOWN and self.scene == "title":
                 if event.key in (pygame.K_UP, pygame.K_DOWN):
                     self.endless = not self.endless
+                    music.set_shuffle(self.endless)
                 elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     step = -1 if event.key == pygame.K_LEFT else 1
                     i = C.DIFFICULTY_ORDER.index(self.diff_key)
@@ -743,7 +744,8 @@ class Game:
     def start_game(self):
         self.reset()
         self.scene = "game"
-        music.start()
+        # 无尽模式四首轮播，关卡模式单曲循环
+        music.start(shuffle=self.endless)
 
     def run(self):
         try:

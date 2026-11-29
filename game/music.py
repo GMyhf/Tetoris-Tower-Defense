@@ -8,8 +8,10 @@
 四轨：主旋律（25% 脉冲）/ 琶音（12.5% 脉冲）/ 贝斯（50% 方波）/ 鼓组（噪声）。
 """
 import array
+import glob
 import math
 import os
+import random
 import threading
 
 import pygame
@@ -19,12 +21,21 @@ MUSIC_VOLUME = 0.42
 # 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
 # 不存在就退回程序合成的芯片曲。
 # 背景音乐：一首原速曲子无限循环（文件不存在时退回程序合成的芯片曲）
-# 优先用无损压缩的原始文件（44.1kHz 立体声），都没有才退回系统合成曲
-BGM_CANDIDATES = [
-    os.path.join("music_user", "bgm_main.mp3"),
-    os.path.join("music_user", "bgm_main.ogg"),
-    os.path.join("music_user", "bgm_main.wav"),
-]
+# 曲库：music_user/ 下所有 bgm*.mp3 / .ogg / .wav
+BGM_DIR = "music_user"
+
+
+def bgm_files():
+    """返回曲库文件列表（mp3 优先，其次 ogg / wav）。"""
+    out = []
+    for ext in ("mp3", "ogg", "wav"):
+        out.extend(sorted(glob.glob(os.path.join(BGM_DIR, "bgm*." + ext))))
+    seen, uniq = set(), []
+    for f in out:
+        if f not in seen:
+            seen.add(f)
+            uniq.append(f)
+    return uniq
 
 BATTLE = {
     "bpm": 140,
@@ -253,8 +264,15 @@ MUSIC_GAIN = 0.545
 def _effective(v):
     """把界面上的音量换算成实际通道音量。"""
     return max(0.0, min(1.0, v * MUSIC_GAIN))
+
+
 _phase = None
 _started = False
+_shuffle = False         # True = 轮播（无尽模式）
+_paused = False
+_queue = []              # 本轮还没播的曲目
+_last_played = None      # 上一首，用于避免跨轮重复
+_current_file = None
 
 
 def _load(name):
@@ -299,19 +317,71 @@ def _play_now(name):
             _channels.pop(k, None)
 
 
-def _play_file(path):
-    """流式播放音频文件（不占内存），无限循环。"""
+def _play_file(path, loops=-1):
+    """流式播放音频文件。loops=-1 无限循环，0 只放一遍。"""
+    global _current_file
     try:
         pygame.mixer.music.load(path)
         pygame.mixer.music.set_volume(0.0 if _muted else _effective(_file_volume))
-        pygame.mixer.music.play(-1)
+        pygame.mixer.music.play(loops)
+        _current_file = path
         return True
     except Exception:
         return False
 
 
+def _refill():
+    """重新洗牌一轮：保证这一轮里每首只放一次。"""
+    global _queue
+    files = bgm_files()
+    random.shuffle(files)
+    # 避免新一轮的第一首和上一轮最后一首相同
+    if len(files) > 1 and _last_played and files[0] == _last_played:
+        files.append(files.pop(0))
+    _queue = files
+
+
+def _play_next():
+    """播下一首（一轮放完就重新洗牌）。"""
+    global _queue, _last_played
+    if not _queue:
+        _refill()
+    if not _queue:
+        return False
+    path = _queue.pop(0)
+    if _play_file(path, 0):
+        _last_played = path
+        return True
+    return False
+
+
 def tick():
-    """游戏里只放一首循环曲，无需切歌；保留这个空实现兼容调用。"""
+    """每帧调用：无尽模式的轮播在这里推进。"""
+    if not _started or not _shuffle or _paused:
+        return
+    try:
+        if not pygame.mixer.music.get_busy():
+            _play_next()
+    except Exception:
+        pass
+
+
+def set_shuffle(flag):
+    """切换"轮播/单曲循环"。flag=True 时进入轮播模式。"""
+    global _shuffle, _queue
+    if flag == _shuffle:
+        return
+    _shuffle = flag
+    _queue = []
+    if not _started:
+        return
+    if flag:
+        _play_next()
+    else:
+        files = bgm_files()
+        if files:
+            main_track = next((f for f in files if "bgm_main" in f), files[0])
+            _play_file(main_track, -1)
 
 
 def set_track(name):
@@ -327,21 +397,32 @@ def restart():
     start()
 
 
-def start():
-    """开始循环播放背景音乐。"""
-    global _started
+def start(shuffle=False):
+    """开始播放背景音乐。shuffle=True 时四首轮播（无尽模式）。"""
+    global _started, _shuffle
     if _started:
+        set_shuffle(shuffle)
         return
     _started = True
-    for path in BGM_CANDIDATES:
-        if os.path.exists(path) and _play_file(path):
-            return
-    # 没有音频文件 → 用程序合成的芯片曲兜底
-    threading.Thread(target=_load, args=("battle",), daemon=True).start()
+    _shuffle = shuffle
+    files = bgm_files()
+    if not files:
+        # 没有音频文件 → 用程序合成的芯片曲兜底
+        threading.Thread(target=_load, args=("battle",), daemon=True).start()
+        return
+    if shuffle and len(files) > 1:
+        _refill()
+        _play_next()
+    else:
+        # 关卡模式：优先播指定的主曲（bgm_main），没有就用第一首，循环播放
+        main_track = next((f for f in files if "bgm_main" in f), files[0])
+        _play_file(main_track, -1)
 
 
 def pause():
     """暂停背景音乐（暂停菜单打开时）。"""
+    global _paused
+    _paused = True
     try:
         pygame.mixer.music.pause()
     except Exception:
@@ -356,6 +437,8 @@ def pause():
 
 def resume():
     """恢复背景音乐。"""
+    global _paused
+    _paused = False
     try:
         pygame.mixer.music.unpause()
     except Exception:
@@ -410,6 +493,9 @@ def stop():
     except Exception:
         pass
     _current = None          # 允许下次 set_track 重新开始
+    global _queue, _paused
+    _queue = []
+    _paused = False
     global _phase
     _phase = None
     for k, c in list(_channels.items()):

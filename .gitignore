@@ -10,8 +10,8 @@ __pycache__/
 *.pyc
 .venv/
 
-# 曲库：只保留游戏用的这一首 BGM，其余（原始 npy、测试片段、转换实验）忽略
+# 曲库：只保留游戏用的 bgm_* 曲目，其余（原始 npy、测试片段、转换实验）忽略
 music_user/*
-!music_user/bgm_main.mp3
-!music_user/bgm_main.ogg
-!music_user/bgm_main.wav
+!music_user/bgm_*.mp3
+!music_user/bgm_*.ogg
+!music_user/bgm_*.wav
