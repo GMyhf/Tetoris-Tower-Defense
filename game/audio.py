@@ -113,6 +113,26 @@ def _slide(f0, f1, dur, amp=0.4, duty=0.5, release=0.5, steps=True):
     return out
 
 
+def _siren(f_lo, f_hi, dur, lfo_hz=1.1, amp=0.20, duty=0.5,
+           attack=0.06, release=0.30):
+    """警笛：三角波 LFO 让音高在两个频率之间来回摆，拉得长、有压迫感。"""
+    n = int(SR * dur)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        tri = 2.0 * abs(2.0 * ((lfo_hz * t) % 1.0) - 1.0) - 1.0   # -1..1
+        u = 0.5 + 0.5 * tri
+        f = f_lo + (f_hi - f_lo) * u
+        ph += f / SR
+        if ph >= 1.0:
+            ph -= 1.0
+        v = 1.0 if ph < duty else -1.0
+        env = min(1.0, t / attack) * min(1.0, max(0.0, (dur - t)) / release)
+        out.append(v * amp * env)
+    return out
+
+
 def _boing(f0, f1, dur, amp=0.30, duty=0.5, vib_hz=26.0, vib_depth=0.18,
            release=0.45):
     """弹射音：指数上升的滑音 + 颤音，听起来像弹簧/弩臂弹开。"""
@@ -212,9 +232,15 @@ def _build():
     # 本波清空：上行小琶音
     s["clearwave"] = _arp([880, 1175, 1568], step=0.04, amp=0.26, duty=0.25, tail=0.12)
     # Boss 预警：方波警笛（低-高-低）
-    s["warn"] = _seq(_pulse(494, 0.16, 0.30, 0.5, release=0.15),
-                     _pulse(740, 0.16, 0.30, 0.5, release=0.15),
-                     _pulse(494, 0.26, 0.30, 0.5, release=0.5))
+    # Boss 预警：拉长的警笛打底 + 起手三音 + 一层高频薄音（压迫感）
+    s["warn"] = _mix(
+        _siren(392, 784, 1.90, lfo_hz=1.05, amp=0.20, duty=0.5),
+        _siren(392 * 1.005, 784 * 1.005, 1.90, lfo_hz=1.05, amp=0.10, duty=0.25),
+        _seq(_pulse(494, 0.16, 0.22, 0.5, release=0.15),
+             _pulse(740, 0.16, 0.22, 0.5, release=0.15),
+             _pulse(494, 0.26, 0.22, 0.5, release=0.5),
+             [0.0] * int(SR * 1.30)))
+
     # 暴走：三音下行的"警示动机"（原来是下沉怒吼，猛地一听太吓人，改成温和版）
     s["enrage"] = _arp([659, 554, 440], step=0.085, amp=0.20, duty=0.5, tail=0.28)
 
