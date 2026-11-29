@@ -133,6 +133,23 @@ def _siren(f_lo, f_hi, dur, lfo_hz=1.1, amp=0.20, duty=0.5,
     return out
 
 
+def _swell(freq, dur, amp=0.10, duty=0.5):
+    """低频"渐强再渐弱"的垫底音，用来给警报加重量。"""
+    n = int(SR * dur)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        t = i / SR
+        u = t / dur
+        env = math.sin(math.pi * u) ** 1.5
+        ph += freq / SR
+        if ph >= 1.0:
+            ph -= 1.0
+        v = 1.0 if ph < duty else -1.0
+        out.append(v * amp * env)
+    return out
+
+
 def _boing(f0, f1, dur, amp=0.30, duty=0.5, vib_hz=26.0, vib_depth=0.18,
            release=0.45):
     """弹射音：指数上升的滑音 + 颤音，听起来像弹簧/弩臂弹开。"""
@@ -231,10 +248,12 @@ def _build():
     s["wave"] = _arp([659, 880], step=0.05, amp=0.26, duty=0.5, tail=0.08)
     # 本波清空：上行小琶音
     s["clearwave"] = _arp([880, 1175, 1568], step=0.04, amp=0.26, duty=0.25, tail=0.12)
-    # Boss 预警：低频三声 BEEP（短 - 短 - 长），简单、不吓人
-    _gap = [0.0] * int(SR * 0.13)
-    _beep = lambda d: _pulse(220, d, 0.17, 0.5, attack=0.012, release=0.7)
-    s["warn"] = _seq(_beep(0.16), _gap, _beep(0.16), _gap, _beep(0.40))
+    # Boss 预警：急促双音警报（嘀嘟嘀嘟…）+ 低频渐强垫底，参考雷霆战机的压迫感
+    _alarm = []
+    for i in range(18):                    # 18 声，每声 85ms，共约 1.5 秒
+        f = 880 if i % 2 == 0 else 660
+        _alarm.extend(_pulse(f, 0.085, 0.13, 0.25, attack=0.004, release=0.30))
+    s["warn"] = _mix(_alarm, _swell(92, 1.53, 0.09))
 
     # 暴走：三音下行的"警示动机"（原来是下沉怒吼，猛地一听太吓人，改成温和版）
     s["enrage"] = _arp([659, 554, 440], step=0.085, amp=0.20, duty=0.5, tail=0.28)
