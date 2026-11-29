@@ -409,8 +409,9 @@ class Combat:
 
         m.attack_timer = m.cd
         dmg = m.dmg * self.params["dmg"] * self._dmg_mult(self.wave)
-        if m.kind == "boss":
-            # 能力 10 级封顶，但伤害继续随波次增长
+        if m.kind == "boss" and self.endless:
+            # 无尽模式：能力 10 级封顶，但伤害继续随波次增长
+            # （关卡模式不启用，Boss 伤害保持原样）
             dmg *= 1.0 + C.BOSS_DMG_GROWTH * max(0, self.wave - 1)
 
         # Boss 技能：砸地 —— 贴着核心时每隔一段时间来一次重击
