@@ -1105,16 +1105,28 @@ def draw_title(surf, t, diff_key="normal", endless=False):
     for i, key in enumerate(order):
         d = C.DIFFICULTY[key]
         r = pygame.Rect(x0 + i * (chip_w + gap), 372, chip_w, 40)
-        active = key == diff_key
-        pygame.draw.rect(surf, (44, 52, 74) if active else (26, 30, 42),
-                         r, border_radius=10)
-        pygame.draw.rect(surf, (255, 206, 90) if active else (54, 62, 82),
-                         r, width=2, border_radius=10)
-        text(surf, d["name"], (r.centerx, r.y + 8), 20,
-             (255, 236, 170) if active else C.TEXT_DIM, bold=active, align="center")
+        # 无尽模式没有难度选择：三个胶囊统一变灰
+        active = (key == diff_key) and not endless
+        if endless:
+            pygame.draw.rect(surf, (20, 23, 32), r, border_radius=10)
+            pygame.draw.rect(surf, (38, 43, 56), r, width=2, border_radius=10)
+            text(surf, d["name"], (r.centerx, r.y + 8), 20, (74, 80, 96),
+                 align="center")
+        else:
+            pygame.draw.rect(surf, (44, 52, 74) if active else (26, 30, 42),
+                             r, border_radius=10)
+            pygame.draw.rect(surf, (255, 206, 90) if active else (54, 62, 82),
+                             r, width=2, border_radius=10)
+            text(surf, d["name"], (r.centerx, r.y + 8), 20,
+                 (255, 236, 170) if active else C.TEXT_DIM, bold=active,
+                 align="center")
 
-    text(surf, C.DIFFICULTY[diff_key]["desc"], (C.WIDTH // 2, 420), 16,
-         C.TEXT_DIM, align="center")
+    if endless:
+        text(surf, "无尽模式不选难度（固定为普通数值）", (C.WIDTH // 2, 420), 16,
+             (150, 140, 130), align="center")
+    else:
+        text(surf, C.DIFFICULTY[diff_key]["desc"], (C.WIDTH // 2, 420), 16,
+             C.TEXT_DIM, align="center")
 
     # 模式：↑↓ 切换
     mode = "无尽模式" if endless else "关卡模式（20 波）"
@@ -1123,8 +1135,12 @@ def draw_title(surf, t, diff_key="normal", endless=False):
     hint = "无限怪潮，战至终章！" if endless else "20 波通关"
     text(surf, hint, (C.WIDTH // 2, 472), 13, C.TEXT_DIM, align="center")
 
-    text(surf, "← → 难度　　↑ ↓ 模式", (C.WIDTH // 2, 496), 14,
-         (120, 130, 152), align="center")
+    if endless:
+        text(surf, "↑ ↓ 切换模式", (C.WIDTH // 2, 496), 14,
+             (120, 130, 152), align="center")
+    else:
+        text(surf, "← → 难度　　↑ ↓ 模式", (C.WIDTH // 2, 496), 14,
+             (120, 130, 152), align="center")
 
     if int(t * 1.8) % 2 == 0:
         text(surf, "按 空格 开始", (C.WIDTH // 2, 534), 26, (255, 236, 170),

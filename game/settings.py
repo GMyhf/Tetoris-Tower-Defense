@@ -3,7 +3,7 @@
 import io
 
 CONFIG = "settings.cfg"
-DEFAULTS = {"sfx": 1.0, "music": 0.55}
+DEFAULTS = {"sfx": 1.0, "music": 0.55, "best": 0, "best_endless": 0}
 
 
 def load():
@@ -18,7 +18,7 @@ def load():
                 k = k.strip()
                 if k in data:
                     try:
-                        data[k] = max(0.0, min(1.0, float(v)))
+                        data[k] = float(v)
                     except ValueError:
                         pass
     except Exception:

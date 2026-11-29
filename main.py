@@ -25,6 +25,15 @@ from game.combat import Combat
 
 
 class Game:
+    def _params(self):
+        """当前模式使用的难度参数：无尽模式固定"普通"，不受难度选择影响。"""
+        key = "normal" if self.endless else self.diff_key
+        return C.DIFFICULTY[key]
+
+    def _best_key(self):
+        """最高分分开存：无尽模式一份，关卡模式一份。"""
+        return "best_endless" if self.endless else "best"
+
     def __init__(self, seed=None, headless=False, sandbox=False, start_wave=None, prep=1.0,
                  audio_device=None, endless=False):
         pygame.mixer.pre_init(44100, -16, 2, 512)
@@ -65,14 +74,14 @@ class Game:
         self.endless = endless
         # 音量设置（音效 / 音乐分开）
         self.vol = settings.load()
-        self.best = int(self.vol.get("best", 0))
+        self.best = int(self.vol.get(self._best_key(), 0))
         audio.set_volume(self.vol["sfx"])
         music.set_volume(self.vol["music"])
         self.end_handled = False
         self._audio_idx = 0
         self.board = Board()
         self.combat = Combat(self.board, self.rng,
-                             C.DIFFICULTY[self.diff_key], endless=endless)
+                             self._params(), endless=endless)
 
         self.gold = C.START_GOLD
         self.hp = self.combat.core_max_hp
@@ -622,13 +631,13 @@ class Game:
 
     def reset(self):
         self.end_handled = False
-        if self.endless and self.combat.score > self.best:
+        if self.combat.score > self.best:
             self.best = self.combat.score
-            self.vol["best"] = self.best
+            self.vol[self._best_key()] = self.best
             settings.save(self.vol)
         self.board = Board()
         self.combat = Combat(self.board, self.rng,
-                             C.DIFFICULTY[self.diff_key], endless=self.endless)
+                             self._params(), endless=self.endless)
         self.gold = C.START_GOLD
         self.hp = self.combat.core_max_hp
         self.particles.clear()
@@ -654,6 +663,7 @@ class Game:
                 if event.key in (pygame.K_UP, pygame.K_DOWN):
                     self.endless = not self.endless
                     music.set_shuffle(self.endless)
+                    self.best = int(self.vol.get(self._best_key(), 0))
                 elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     step = -1 if event.key == pygame.K_LEFT else 1
                     i = C.DIFFICULTY_ORDER.index(self.diff_key)
