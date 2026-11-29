@@ -17,7 +17,7 @@ import sys
 
 import pygame
 
-from game import audio
+from game import audio, music
 from game import config as C
 from game import pieces, view
 from game.board import Board
@@ -572,7 +572,8 @@ class Game:
                     self.pause_cursor = 0
                 elif event.key == pygame.K_F1:
                     muted = audio.toggle_mute()
-                    self._show_toast("音效：关" if muted else "音效：开")
+                    music.set_muted(muted)
+                    self._show_toast("声音：关" if muted else "声音：开")
                 elif event.key == pygame.K_F5:
                     # 调试：立刻跳到下一波
                     self.combat.skip_to(self.combat.wave + 1)
@@ -607,6 +608,7 @@ class Game:
     def start_game(self):
         self.reset()
         self.scene = "game"
+        music.start()
 
     def run(self):
         try:
