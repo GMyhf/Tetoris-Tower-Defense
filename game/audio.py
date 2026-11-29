@@ -231,15 +231,10 @@ def _build():
     s["wave"] = _arp([659, 880], step=0.05, amp=0.26, duty=0.5, tail=0.08)
     # 本波清空：上行小琶音
     s["clearwave"] = _arp([880, 1175, 1568], step=0.04, amp=0.26, duty=0.25, tail=0.12)
-    # Boss 预警：方波警笛（低-高-低）
-    # Boss 预警：拉长的警笛打底 + 起手三音 + 一层高频薄音（压迫感）
-    s["warn"] = _mix(
-        _siren(392, 784, 1.90, lfo_hz=1.05, amp=0.20, duty=0.5),
-        _siren(392 * 1.005, 784 * 1.005, 1.90, lfo_hz=1.05, amp=0.10, duty=0.25),
-        _seq(_pulse(494, 0.16, 0.22, 0.5, release=0.15),
-             _pulse(740, 0.16, 0.22, 0.5, release=0.15),
-             _pulse(494, 0.26, 0.22, 0.5, release=0.5),
-             [0.0] * int(SR * 1.30)))
+    # Boss 预警：低频三声 BEEP（短 - 短 - 长），简单、不吓人
+    _gap = [0.0] * int(SR * 0.13)
+    _beep = lambda d: _pulse(220, d, 0.17, 0.5, attack=0.012, release=0.7)
+    s["warn"] = _seq(_beep(0.16), _gap, _beep(0.16), _gap, _beep(0.40))
 
     # 暴走：三音下行的"警示动机"（原来是下沉怒吼，猛地一听太吓人，改成温和版）
     s["enrage"] = _arp([659, 554, 440], step=0.085, amp=0.20, duty=0.5, tail=0.28)
