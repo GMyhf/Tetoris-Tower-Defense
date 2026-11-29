@@ -134,6 +134,20 @@ def _siren(f_lo, f_hi, dur, lfo_hz=1.1, amp=0.20, duty=0.5,
     return out
 
 
+def _crackle(dur, count=12, amp=0.10):
+    """随机散布的极短噪声颗粒——火焰的"噼啪"就是靠这个。"""
+    n = int(SR * dur)
+    out = [0.0] * n
+    for _ in range(count):
+        pos = _rnd.randrange(0, max(1, n - 160))
+        ln = _rnd.randint(50, 150)              # 1~3.4ms
+        a = amp * _rnd.uniform(0.35, 1.0)
+        for k in range(ln):
+            if pos + k < n:
+                out[pos + k] += _rnd.uniform(-1, 1) * a * (1.0 - k / ln)
+    return out
+
+
 def _swell(freq, dur, amp=0.10, duty=0.5):
     """低频"渐强再渐弱"的垫底音，用来给警报加重量。"""
     n = int(SR * dur)
@@ -292,18 +306,21 @@ def _build():
         _noise(0.04, 0.18, release=0.07),
         _boing(760, 90, 0.20, 0.19, 0.5, vib_hz=14, vib_depth=0.05, release=0.55),
         _glass([1760, 1318], step=0.02, amp=0.06, tail=0.03))
-    # 火焰：慢起慢落的 "fwoosh" + 低频轰鸣
+    # 火焰：喷火的"轰"+ 湍流起伏 + 噼啪颗粒
     s["shot_flamer"] = _gain(_mix(
-        _whoosh(0.24, 0.15, am_hz=22, bright=0.2),
-        _boing(180, 95, 0.20, 0.10, 0.5, vib_hz=9, vib_depth=0.12, release=0.7)), 2.0)
+        _whoosh(0.30, 0.135, am_hz=14, bright=0.45),   # 主噪声（中频、带起伏）
+        _swell(85, 0.30, 0.065),                        # 低频轰鸣（重量感）
+        _crackle(0.30, 14, 0.11)),                      # 噼啪
+        2.2)
+
     # 冰冻：冰面崩裂（"咔嚓"）+ 两下极短的冰碴 + 寒气扩散
-    _crackle = []
-    _crackle.extend(_pulse(2637, 0.022, 0.10, 0.125, attack=0.001, release=0.15))
-    _crackle.extend([0.0] * int(SR * 0.025))
-    _crackle.extend(_pulse(2217, 0.018, 0.08, 0.125, attack=0.001, release=0.15))
+    _bits = []
+    _bits.extend(_pulse(2637, 0.022, 0.10, 0.125, attack=0.001, release=0.15))
+    _bits.extend([0.0] * int(SR * 0.025))
+    _bits.extend(_pulse(2217, 0.018, 0.08, 0.125, attack=0.001, release=0.15))
     s["shot_frost"] = _gain(_mix(
         _noise(0.040, 0.16, release=0.05),          # 冰裂的"咔"
-        _crackle,                                    # 两粒冰碴
+        _bits,                                       # 两粒冰碴
         _whoosh(0.16, 0.055, am_hz=36, bright=0.85)),  # 寒气扩散
         3.8)
 
