@@ -1,4 +1,4 @@
-﻿"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
+"""塔防俄罗斯方块 —— 原型 v0.1（第一阶段）
 
 本阶段实现《规则说明书》第 10 节实现顺序的第 1-3 步：
   1. 网格 + 地基 + 核心 + 血条
@@ -370,6 +370,13 @@ class Game:
         if self.paused:
             return
         self.time += dt
+        # Boss 波 / 预警期间换成 Boss 曲，其它时候是战斗曲
+        if (self.combat.boss_warning
+                or self.combat.wave in C.BOSS_WAVES):
+            music.set_track("boss")
+        else:
+            music.set_track("battle")
+
         self.combat.update(dt)
         for name in self.combat.take_events():
             audio.play(name)
