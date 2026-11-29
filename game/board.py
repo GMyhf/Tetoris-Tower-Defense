@@ -326,7 +326,8 @@ class Board:
         gy = sum(y for _, y in pts) / len(pts)
         unit = min(pts, key=lambda c: (c[0] - gx) ** 2 + (c[1] - gy) ** 2)
         for (x, y) in pts:
-            self.blocks[(x, y)] = {"kind": piece.kind, "star": 1, "pid": pid,
+            self.blocks[(x, y)] = {"kind": piece.kind,
+                                "star": getattr(piece, "star", 1), "pid": pid,
                                    "rot": getattr(piece, "rot", 0), "shape": shape,
                                    "unit": unit}
 

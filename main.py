@@ -120,9 +120,34 @@ class Game:
     # ==================================================================
     # 三选一
     # ==================================================================
+    def _shop_max_star(self):
+        """当前波次商店能刷出的最高星级。"""
+        if not self.endless:
+            return 1
+        star = 1
+        for wave_gate, s in C.SHOP_STAR_TIERS:
+            if self.combat.wave >= wave_gate:
+                star = max(star, s)
+        return star
+
     def _random_choice(self):
-        p = pieces.random_piece(self.rng)
-        return {"piece": p, "cost": C.COST[p.kind]}
+        top = self._shop_max_star()
+        # 高星是"中奖"：一星仍占多数，越高越稀有
+        weights = {1: 55, 2: 30, 3: 15}
+        star = 1
+        if top > 1:
+            pool = [(s, weights.get(s, 5)) for s in range(1, top + 1)]
+            total = sum(w for _, w in pool)
+            roll = self.rng.uniform(0, total)
+            acc = 0.0
+            for s, w in pool:
+                acc += w
+                if roll <= acc:
+                    star = s
+                    break
+        p = pieces.random_piece(self.rng, star=star)
+        price = C.COST[p.kind] * C.SHOP_STAR_PRICE[min(star, len(C.SHOP_STAR_PRICE)) - 1]
+        return {"piece": p, "cost": int(round(price / 5.0) * 5)}
 
     def roll_choices(self):
         """开局抽满三块候选。之后**只刷新被买走的那一格**，另外两格保留不动 ——
@@ -477,7 +502,10 @@ class Game:
         if self.combat.boss_warning:
             c = self.combat
             wave_no = c.wave + 1 if c.state in ("cleared", "ready") else c.wave
-            view.draw_boss_warning(self.screen, self.time, wave_no)
+            lvl = 0
+            if self.endless:
+                lvl = min(C.BOSS_LEVEL_MAX, max(1, wave_no // C.ENDLESS["boss_every"]))
+            view.draw_boss_warning(self.screen, self.time, wave_no, lvl)
 
 
         view.draw_hud(self.screen, {

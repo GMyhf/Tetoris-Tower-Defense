@@ -50,15 +50,16 @@ VARIANTS = {name: _build_variants(name) for name in BASE}
 class Piece:
     """一个正在下落 / 已落位的方块。"""
 
-    __slots__ = ("name", "cells", "kind", "x", "y", "rot")
+    __slots__ = ("name", "cells", "kind", "x", "y", "rot", "star")
 
-    def __init__(self, name, cells, kind, x=0, y=0, rot=0):
+    def __init__(self, name, cells, kind, x=0, y=0, rot=0, star=1):
         self.name = name
         self.cells = cells      # tuple[(dx, dy), ...]
         self.kind = kind        # rifle / sniper / shotgun / heal
         self.x = x              # 方块左上角锚点
         self.y = y
         self.rot = rot          # 旋转了几次（0-3），决定方块内小人的朝向
+        self.star = star        # 星级（商店可以刷出高星）
 
     # --- 几何 ---
     def pts(self):
@@ -85,7 +86,8 @@ class Piece:
                 sum(py for _, py in pts) / len(pts) + 0.5)
 
     def copy_at(self, x, y):
-        return Piece(self.name, self.cells, self.kind, x, y, self.rot)
+        return Piece(self.name, self.cells, self.kind, x, y, self.rot,
+                     self.star)
 
 
 def rotate_cells(cells, clockwise=True):
@@ -94,9 +96,9 @@ def rotate_cells(cells, clockwise=True):
     return _normalize(rot)
 
 
-def random_piece(rng: random.Random) -> Piece:
-    """随机形状 + 随机朝向 + 随机类型。"""
+def random_piece(rng: random.Random, star: int = 1) -> Piece:
+    """随机形状 + 随机朝向 + 随机类型（可指定初始星级）。"""
     name = rng.choice(list(BASE.keys()))
     cells = rng.choice(VARIANTS[name])
     kind = rng.choice(KINDS)
-    return Piece(name, cells, kind)
+    return Piece(name, cells, kind, star=star)

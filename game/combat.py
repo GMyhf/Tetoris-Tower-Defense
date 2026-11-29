@@ -17,7 +17,8 @@ class Monster:
 
     __slots__ = ("kind", "x", "y", "hp", "max_hp", "speed", "dmg", "cd",
                  "attack_timer", "enraged", "alive", "hit_flash", "size",
-                 "raged", "summon_timer", "slam_timer", "final",
+                 "raged", "summon_timer", "slam_timer", "final", "boss_level",
+                 "summon_cd", "slam_cd", "armor",
                  "burn_t", "burn_dps", "slow_t", "slow_f")
 
     def __init__(self, kind, x, y, hp_mult=1.0):
@@ -37,6 +38,10 @@ class Monster:
         self.summon_timer = C.BOSS_SUMMON_CD
         self.slam_timer = C.BOSS_SLAM_CD
         self.final = False                 # 是否是最终 Boss（第 20 波）
+        self.boss_level = 1                # Boss 等级（1~10），越高技能越强
+        self.summon_cd = C.BOSS_SUMMON_CD  # 该 Boss 的召唤间隔
+        self.slam_cd = C.BOSS_SLAM_CD      # 该 Boss 的砸地冷却
+        self.armor = 0.0                   # 减伤比例（5 级起）
         self.burn_t = 0.0                  # 剩余燃烧时间
         self.burn_dps = 0.0
         self.slow_t = 0.0                  # 剩余减速时间
@@ -256,6 +261,12 @@ class Combat:
         return "walk"
 
     def _damage_mult(self, m, tower_kind):
+        # 高等级 Boss 有护甲，减免所有伤害
+        armor = getattr(m, "armor", 0.0)
+        base_armor = 1.0 - armor
+        return self._damage_mult_inner(m, tower_kind) * base_armor
+
+    def _damage_mult_inner(self, m, tower_kind):
         """装甲怪对低阶塔有减伤；其他怪一律 1.0。"""
         if m.kind != "armor":
             return 1.0
@@ -328,7 +339,9 @@ class Combat:
                     m.slow_f = 1.0
 
             # Boss 半血狂暴
-            if m.kind == "boss" and not m.raged and m.hp <= m.max_hp * C.BOSS_RAGE_HP:
+            rage_at = min(0.85, C.BOSS_RAGE_HP
+                          + C.BOSS_LEVEL_RAGE * (m.boss_level - 1))
+            if m.kind == "boss" and not m.raged and m.hp <= m.max_hp * rage_at:
                 m.raged = True
                 m.speed *= C.BOSS_RAGE_SPEED
                 m.cd *= C.BOSS_RAGE_CD
@@ -338,8 +351,9 @@ class Combat:
             if m.kind == "boss":
                 m.summon_timer -= dt
                 if m.summon_timer <= 0:
-                    m.summon_timer = C.BOSS_SUMMON_CD
-                    for i in range(C.BOSS_SUMMON_COUNT):
+                    m.summon_timer = m.summon_cd
+                    count = C.BOSS_SUMMON_COUNT + (m.boss_level - 1) // 3
+                    for i in range(count):
                         side = -1 if m.x < center else 1
                         kind = self._summon_kind(i)
                         baby = Monster(kind,
@@ -395,13 +409,17 @@ class Combat:
 
         m.attack_timer = m.cd
         dmg = m.dmg * self.params["dmg"] * self._dmg_mult(self.wave)
+        if m.kind == "boss":
+            # 能力 10 级封顶，但伤害继续随波次增长
+            dmg *= 1.0 + C.BOSS_DMG_GROWTH * max(0, self.wave - 1)
 
         # Boss 技能：砸地 —— 贴着核心时每隔一段时间来一次重击
         if m.kind == "boss":
             m.slam_timer -= m.cd
             if m.slam_timer <= 0:
-                m.slam_timer = C.BOSS_SLAM_CD
-                dmg *= C.BOSS_SLAM_MULT
+                m.slam_timer = m.slam_cd
+                dmg *= (C.BOSS_SLAM_MULT
+                        + C.BOSS_LEVEL_SLAM_MULT * (m.boss_level - 1))
                 self.shocks.append((m.x, m.y, 0.55, 0.55))
 
         self.hp = max(0, self.hp - dmg)
@@ -504,8 +522,27 @@ class Combat:
             self.monsters.append(m)
             return
 
-        m = Monster(kind, x, float(C.MARCH_ROW), self._hp_mult(self.wave))
+        hp_mult = self._hp_mult(self.wave)
+        lvl = 1
+        if kind == "boss" and self.endless:
+            lvl = min(C.BOSS_LEVEL_MAX,
+                      max(1, self.wave // C.ENDLESS["boss_every"]))
+            hp_mult *= 1.0 + C.BOSS_LEVEL_HP * (lvl - 1)
+        m = Monster(kind, x, float(C.MARCH_ROW), hp_mult)
         m.enraged = self.enraged
+        if kind == "boss":
+            m.boss_level = lvl
+            if lvl > 1:
+                m.speed *= 1.0 + C.BOSS_LEVEL_SPEED * (lvl - 1)
+            m.summon_cd = max(1.6, C.BOSS_SUMMON_CD
+                              - C.BOSS_LEVEL_SUMMON_CD * (lvl - 1))
+            m.slam_cd = max(2.2, C.BOSS_SLAM_CD
+                            - C.BOSS_LEVEL_SLAM_CD * (lvl - 1))
+            m.summon_timer = m.summon_cd
+            m.slam_timer = m.slam_cd
+            if lvl >= 5:
+                # 5 级开始有护甲，10 级时达到上限
+                m.armor = C.BOSS_MAX_ARMOR * (lvl - 4) / 6.0
         if kind == "boss" and self.wave == C.BOSS_WAVES[-1]:
             m.final = True
         self.monsters.append(m)
@@ -554,7 +591,7 @@ class Combat:
                 self._sfx("warn")
             nxt = self.wave + 1
             # Boss 波之前多给一点准备时间，配合预警横幅
-            self.gap_timer = (C.BOSS_WARNING_TIME if nxt in C.BOSS_WAVES
+            self.gap_timer = (C.BOSS_WARNING_TIME if self._is_boss_wave(nxt)
                               else C.WAVE_GAP)
 
     # ------------------------------------------------------------------
@@ -575,21 +612,21 @@ class Combat:
         self.enraged = False
 
     def next_boss_wave(self):
-        """下一个还没打的 Boss 波；已经全过了就返回最后一个。"""
-        for w in C.BOSS_WAVES:
-            if w > self.wave:
+        """下一个还没打的 Boss 波（无尽模式按每 N 波算）。"""
+        for w in range(self.wave + 1, self.wave + 200):
+            if self._is_boss_wave(w):
                 return w
-        return C.BOSS_WAVES[-1]
+        return self.wave + C.ENDLESS["boss_every"]
 
     @property
     def boss_warning(self):
         """Boss 波快到了（或刚开打）才显示横幅，别整段准备时间都占着屏幕。"""
         if self.state in ("cleared", "ready"):
-            if (self.wave + 1) not in C.BOSS_WAVES:
+            if not self._is_boss_wave(self.wave + 1):
                 return False
             return self.gap_timer <= C.BOSS_BANNER_TIME
         if self.state == "wave":
-            return (self.wave in C.BOSS_WAVES
+            return (self._is_boss_wave(self.wave)
                     and self.wave_timer > C.WAVE_TIME_LIMIT - C.BOSS_BANNER_TAIL)
         return False
 

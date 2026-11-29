@@ -760,7 +760,7 @@ def _glow_text(surf, s, center, size, color, glow):
                     center[1] - img.get_height() // 2))
 
 
-def draw_boss_warning(surf, t, wave=None):
+def draw_boss_warning(surf, t, wave=None, level=0):
     """Boss 波之前的预警横幅。最终 Boss（最后一波）用金色，普通 Boss 用红色。
 
     带一个低频频闪（约 1.4 Hz）——慢而重的闪，压迫感来自节奏而不是速度。
@@ -809,7 +809,12 @@ def draw_boss_warning(surf, t, wave=None):
     else:
         _glow_text(surf, "BOSS  FIGHT", (cx, top + 84), size, (255, 250, 250), glow_rgb)
     if wave:
-        label = f"第 {wave} 波 · 最终首领" if final else f"第 {wave} 波 · 首领来袭"
+        if final:
+            label = f"第 {wave} 波 · 最终首领"
+        elif level > 1:
+            label = f"第 {wave} 波 · Lv.{level} 首领来袭"
+        else:
+            label = f"第 {wave} 波 · 首领来袭"
         text(surf, label, (cx, top + 116), 17,
              (255, 238, 200) if final else (255, 220, 220), align="center")
 
@@ -856,6 +861,15 @@ def draw_choices(surf, choices, gold, sandbox):
              C.KIND_COLOR[p.kind] if afford else C.TEXT_DIM, bold=True)
         text(surf, f"{cost} 金", (rect.x + 108, rect.y + 42), 17,
              (250, 210, 110) if afford else (200, 90, 90))
+
+        # 星级徽章（商店刷出高星时一眼可见）
+        star = getattr(p, "star", 1)
+        if star > 1:
+            sb = pygame.Rect(rect.right - 54, rect.y + 8, 46, 20)
+            pygame.draw.rect(surf, (86, 62, 18), sb, border_radius=6)
+            pygame.draw.rect(surf, (255, 206, 90), sb, width=1, border_radius=6)
+            text(surf, f"★{star}", (sb.centerx, sb.y + 2), 14, (255, 226, 140),
+                 bold=True, align="center")
 
 
 def draw_structure_guides(surf, board):

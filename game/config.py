@@ -54,7 +54,11 @@ TOWER = {
     "heal":    {"range": 0.0,  "cooldown": 3.50, "damage": -12},
 }
 
-STAR_MAX = 5                 # 星级上限
+STAR_MAX = 9                 # 星级上限（无尽模式靠合体往上涨）
+# 商店可刷出的最高星级：波次达到阈值后解锁
+SHOP_STAR_TIERS = ((10, 2), (20, 3))   # (波次, 可刷出的最高星级)
+# 商店高星方的价格倍率（下标 0 = 1 星）
+SHOP_STAR_PRICE = (1.0, 2.2, 4.2)
 STAR_COOLDOWN_RATE = 0.85    # 每升一星，冷却 ×0.85（射速提升）
 STAR_DAMAGE_RATE = 1.35      # 每升一星，伤害 ×1.35
 
@@ -123,13 +127,27 @@ WAVE_GOLD_STEP = 10
 #   · 伤害缓慢上涨，防止治疗塔无敌
 #   · 消行伤害倍率不设上限（否则"无尽"就失去意义），靠怪物血量增长来平衡
 ENDLESS = {
-    "hp_step": 0.34,         # 每波血量线性加成
-    "hp_quad": 0.009,        # 二次项
-    "dmg_step": 0.030,       # 每波怪物伤害加成（倍率 = 1 + step*n）
+    "hp_step": 0.50,         # 每波血量线性加成（商店能刷高星后火力涨得快）
+    "hp_quad": 0.028,        # 二次项
+    "dmg_step": 0.045,       # 每波怪物伤害加成
     "count_cap": 72,         # 同波怪物数量上限
     "boss_every": 10,        # 每 10 波一个 Boss
     "no_hp_cap": True,       # 消行倍率不封顶
 }
+
+# Boss 等级（无尽模式：第 10 波 Lv1，第 20 波 Lv2 …… 10 级封顶）
+BOSS_LEVEL_MAX = 10
+BOSS_LEVEL_HP = 0.45         # 每级额外 +45% 血量
+BOSS_LEVEL_SPEED = 0.04      # 每级 +4% 移速
+BOSS_LEVEL_SUMMON_CD = 0.30  # 每级缩短 0.3 秒召唤间隔
+BOSS_LEVEL_SUMMON_COUNT = 1  # 每 3 级多召 1 只
+BOSS_LEVEL_SLAM_MULT = 0.12  # 每级砸地伤害 +0.12 倍
+BOSS_LEVEL_SLAM_CD = 0.30    # 每级缩短 0.3 秒砸地冷却
+BOSS_LEVEL_RAGE = 0.035      # 每级狂暴阈值上移 3.5%
+BOSS_LEVEL_ARMOR = 0.035     # 5 级起每级减免 3.5% 伤害
+BOSS_MAX_ARMOR = 0.35        # 护甲上限（10 级时正好达到）
+BOSS_DMG_GROWTH = 0.045      # Boss 伤害每个波次额外 +4.5%（不封顶）
+
 
 # 无尽模式计分
 SCORE_KILL_RATE = 1.0        # 击杀：按怪物最大血量 × 这个系数
