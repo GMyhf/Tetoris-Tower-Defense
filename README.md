@@ -207,7 +207,7 @@ total = base × (1 + 0.03·k)  ← 再乘一条缓慢线性项，后期仍在涨
 一首 **DATA_NOT_FOUND - crayvxn 的原速版本**，进游戏就开始无限循环，全流程不切换：
 
 `
-music_user/bgm_main.wav    241 秒，原速，22.05 kHz 单声道
+music_user/bgm_main.mp3    241 秒，44.1 kHz 立体声（原始音质）
 `
 
 暂停时音乐跟着暂停，恢复时接着放。F1 可以静音。
@@ -215,9 +215,10 @@ music_user/bgm_main.wav    241 秒，原速，22.05 kHz 单声道
 想换曲子，用内置工具把 mp3 转成同格式覆盖即可：
 
 `at
-.venv\Scripts\python.exe tools\make_bgm.py 源文件.mp3 music_user/bgm_main.wav
+.venv\Scripts\python.exe tools\make_bgm.py 源文件.ogg music_user/bgm_main.wav
 `
 
+直接把 mp3 / ogg 命名为 gm_main.mp3 放进 music_user/ 就是最高音质（游戏会用 mixer 直接解码）。
 文件不存在时会自动退回**内置的程序合成芯片曲**（140 BPM），保证游戏永远有声音。
 
 ## 音效

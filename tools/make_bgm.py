@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 mp3 转成游戏用的 bgm（原速、不改变音高、单声道 22.05k）。"""
+"""把任意音频转成游戏用的 bgm（44.1kHz 立体声，不做任何音质降级）。"""
 import os
 import sys
 import wave
@@ -13,43 +13,44 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pygame  # noqa: E402
 
 SR = 44100
-OUT_SR = 22050
+OUT_SR = 44100          # 与 mixer 一致，保持原始音质
 
 
-def load_mono(path):
+def load_stereo(path):
     pygame.mixer.pre_init(SR, -16, 2, 512)
     pygame.init()
     pygame.mixer.init(frequency=SR, size=-16, channels=2, buffer=512)
     snd = pygame.mixer.Sound(path)
-    arr = np.frombuffer(snd.get_raw(), dtype=np.int16).reshape(-1, 2)
-    return arr.astype(np.float32).mean(axis=1) / 32768.0
+    return np.frombuffer(snd.get_raw(), dtype=np.int16).reshape(-1, 2)
 
 
-def resample(x, src, dst):
+def resample_stereo(arr, src, dst):
     if src == dst:
-        return x
-    n = int(len(x) * dst / src)
-    return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+        return arr
+    n = int(len(arr) * dst / src)
+    idx = np.linspace(0, len(arr) - 1, n)
+    left = np.interp(idx, np.arange(len(arr)), arr[:, 0].astype(np.float64))
+    right = np.interp(idx, np.arange(len(arr)), arr[:, 1].astype(np.float64))
+    return np.stack([left, right], axis=1).astype(np.int16)
 
 
-def write_wav(path, mono, rate):
-    pcm = (np.clip(mono, -1, 1) * 30000).astype(np.int16)
+def write_wav(path, arr, rate):
     with wave.open(path, "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(rate)
-        w.writeframes(pcm.tobytes())
+        w.writeframes(arr.astype(np.int16).tobytes())
 
 
 def main():
     src = sys.argv[1]
     dst = sys.argv[2]
-    mono = load_mono(src)
-    print(f"读入 {len(mono)/SR:.1f} 秒（原速）")
-    mono = resample(mono, SR, OUT_SR)
-    write_wav(dst, mono, OUT_SR)
+    arr = load_stereo(src)
+    print(f"读入 {len(arr)/SR:.1f} 秒（立体声）")
+    arr = resample_stereo(arr, SR, OUT_SR)
+    write_wav(dst, arr, OUT_SR)
     size = os.path.getsize(dst) / 1024 / 1024
-    print(f"写出 {dst}  {len(mono)/OUT_SR:.1f} 秒 @{OUT_SR}Hz  {size:.1f} MB")
+    print(f"写出 {dst}  {len(arr)/OUT_SR:.1f} 秒 @{OUT_SR}Hz 立体声  {size:.1f} MB")
 
 
 if __name__ == "__main__":

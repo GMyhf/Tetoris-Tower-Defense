@@ -19,7 +19,12 @@ MUSIC_VOLUME = 0.42
 # 如果这两个文件存在，就用它们当背景音乐（降速不变调的成品）；
 # 不存在就退回程序合成的芯片曲。
 # 背景音乐：一首原速曲子无限循环（文件不存在时退回程序合成的芯片曲）
-BGM_FILE = os.path.join("music_user", "bgm_main.wav")
+# 优先用无损压缩的原始文件（44.1kHz 立体声），都没有才退回系统合成曲
+BGM_CANDIDATES = [
+    os.path.join("music_user", "bgm_main.mp3"),
+    os.path.join("music_user", "bgm_main.ogg"),
+    os.path.join("music_user", "bgm_main.wav"),
+]
 
 BATTLE = {
     "bpm": 140,
@@ -320,8 +325,9 @@ def start():
     if _started:
         return
     _started = True
-    if os.path.exists(BGM_FILE) and _play_file(BGM_FILE):
-        return
+    for path in BGM_CANDIDATES:
+        if os.path.exists(path) and _play_file(path):
+            return
     # 没有音频文件 → 用程序合成的芯片曲兜底
     threading.Thread(target=_load, args=("battle",), daemon=True).start()
 
