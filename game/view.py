@@ -1271,12 +1271,11 @@ def draw_hud(surf, state):
         _baseline_text(surf, f"/{state['wave_total']}", box.x + 16 + w1 + 8, base,
                        18, C.TEXT_DIM, bold=True)
 
-    # 分数（无尽模式是核心指标，常驻显示）
+    # 分数：单独一行（左边小标签 + 右边大数字），和下面的消行信息分开
     score = state.get("score", 0)
-    text(surf, f"{score:,}", (box.x + 16, box.bottom + 6), 22,
-         (255, 226, 140), bold=True)
-    text(surf, "分数", (box.right - 16, box.bottom + 12), 13,
-         C.TEXT_DIM, align="right")
+    text(surf, "分数", (box.x + 16, box.bottom + 14), 13, C.TEXT_DIM)
+    text(surf, f"{score:,}", (box.right - 16, box.bottom + 6), 24,
+         (255, 226, 140), bold=True, align="right")
 
     # 分隔线
     pygame.draw.line(surf, (48, 56, 74), (box.x + 16, box.y + 74),
@@ -1304,7 +1303,7 @@ def draw_hud(surf, state):
         if getattr(combat, "clears", 0) > 0:
             mult = combat.damage_mult()
             _baseline_text(surf, f"消行 {combat.clears} · 伤害 ×{mult:.2f}",
-                           box.x + 16, box.bottom + 22, 14, (255, 210, 130))
+                           box.x + 16, box.bottom + 52, 14, (255, 210, 130))
 
         if combat.state == "ready" and combat.wave == 0:
             _baseline_text(surf, "准备时间", label_x, box.y + 130, 14, C.TEXT_DIM)
