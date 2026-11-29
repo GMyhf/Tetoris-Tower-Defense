@@ -1,4 +1,4 @@
-"""程序化音效（chiptune 风格）：不依赖任何外部音频文件。
+﻿"""程序化音效（chiptune 风格）：不依赖任何外部音频文件。
 
 全部用 8-bit 音色的手段合成：
   · 脉冲波（可变占空比）+ 方波 + 噪声
@@ -33,6 +33,7 @@ _MIN_GAP = {                 # 同一个音效的最小触发间隔（秒），�
     "shot_tesla": 0.16,
     "shot_catapult": 0.18,
     "shot_heal": 0.55,
+    "shot_catapult_hit": 0.16,
 }
 
 _rnd = random.Random(7)
@@ -112,6 +113,65 @@ def _slide(f0, f1, dur, amp=0.4, duty=0.5, release=0.5, steps=True):
     return out
 
 
+def _boing(f0, f1, dur, amp=0.30, duty=0.5, vib_hz=26.0, vib_depth=0.18,
+           release=0.45):
+    """弹射音：指数上升的滑音 + 颤音，听起来像弹簧/弩臂弹开。"""
+    n = int(SR * dur)
+    out = []
+    ph = 0.0
+    for i in range(n):
+        u = i / n
+        f = f0 * (f1 / f0) ** u
+        f *= 1.0 + vib_depth * math.sin(2 * math.pi * vib_hz * (i / SR))
+        ph += f / SR
+        if ph >= 1.0:
+            ph -= 1.0
+        v = 1.0 if ph < duty else -1.0
+        t = i / SR
+        out.append(v * amp * math.exp(-t / max(0.005, release * dur)))
+    return out
+
+
+def _glass(freqs, step=0.035, amp=0.12, duty=0.125, tail=0.16, vib=0.02):
+    """玻璃/冰晶音：高频细占空比脉冲串，带轻微颤音，尾音长。"""
+    out = []
+    for i, f in enumerate(freqs):
+        last = i == len(freqs) - 1
+        dur = step + (tail if last else 0.0)
+        n = int(SR * dur)
+        ph = 0.0
+        for k in range(n):
+            t = k / SR
+            ff = f * (1.0 + vib * math.sin(2 * math.pi * 7.0 * t))
+            ph += ff / SR
+            if ph >= 1.0:
+                ph -= 1.0
+            v = 1.0 if ph < duty else -1.0
+            env = math.exp(-t / max(0.004, (0.35 * dur) if last else 0.30 * dur))
+            out.append(v * amp * env)
+    return out
+
+
+def _whoosh(dur=0.22, amp=0.16, am_hz=28.0, bright=0.5):
+    """风声/火舌：慢起慢落的噪声 + 幅度调制。"""
+    n = int(SR * dur)
+    out = []
+    held = 0.0
+    for i in range(n):
+        if i % max(1, int(3 - bright * 2)) == 0:
+            held = _rnd.uniform(-1, 1)
+        t = i / SR
+        am = 0.62 + 0.38 * math.sin(2 * math.pi * am_hz * t)
+        env = math.sin(math.pi * min(1.0, t / dur)) ** 0.7
+        out.append(held * amp * am * env)
+    return out
+
+
+def _gain(track, g):
+    """整体缩放音量（用来把太轻的音效拉到能听清）。"""
+    return [v * g for v in track]
+
+
 def _mix(*tracks):
     n = max(len(t) for t in tracks)
     out = [0.0] * n
@@ -161,36 +221,41 @@ def _build():
     # 胜利：四音号角
     s["win"] = _arp([523, 659, 784, 1046, 1318], step=0.075, amp=0.30,
                     duty=0.5, tail=0.34)
-    # ---- 七种塔的攻击音（都很短，音量偏低，避免叠起来吵） ----
-    # 步枪：干脆的"pew"——噪声尖头 + 快速下滑脉冲
+    # ---- 七种塔的攻击音（借鉴"一个音 = 一个明确的拟声形象"） ----
+    # 步枪：短促的 "pyew" —— 噪声尖头 + 2000→520Hz 极快下滑
     s["shot_rifle"] = _mix(
-        _noise(0.03, 0.16, release=0.06),
-        _slide(1500, 620, 0.07, 0.16, 0.25, release=0.25))
-    # 狙击：更沉更长，带一点金属尾音
+        _noise(0.025, 0.15, release=0.05),
+        _boing(2000, 520, 0.07, 0.16, 0.25, vib_hz=40, vib_depth=0.06, release=0.3))
+    # 狙击：金属撞针 + 沉长的 "k-chow"
     s["shot_sniper"] = _mix(
-        _noise(0.06, 0.20, release=0.10),
-        _slide(900, 140, 0.16, 0.18, 0.25, release=0.5),
-        _arp([1760, 1318], step=0.03, amp=0.10, duty=0.25, tail=0.05))
-    # 火焰：低频"呼"的一声 + 持续噪声（像火舌喷出）
-    s["shot_flamer"] = _mix(
-        _noise(0.20, 0.13, release=0.35),
-        _slide(200, 90, 0.16, 0.14, 0.5, release=0.6))
-    # 冰冻：清脆的高音结晶
-    s["shot_frost"] = _mix(
-        _arp([2093, 1568, 2637], step=0.028, amp=0.12, duty=0.125, tail=0.06),
-        _noise(0.03, 0.06, release=0.05))
-    # 电磁：电流嘶嘶——一串极短的随机高频脉冲 + 噼啪噪声
+        _noise(0.04, 0.18, release=0.07),
+        _boing(760, 90, 0.20, 0.19, 0.5, vib_hz=14, vib_depth=0.05, release=0.55),
+        _glass([1760, 1318], step=0.02, amp=0.06, tail=0.03))
+    # 火焰：慢起慢落的 "fwoosh" + 低频轰鸣
+    s["shot_flamer"] = _gain(_mix(
+        _whoosh(0.24, 0.15, am_hz=22, bright=0.2),
+        _boing(180, 95, 0.20, 0.10, 0.5, vib_hz=9, vib_depth=0.12, release=0.7)), 2.0)
+    # 冰冻：先一声 "shhk"，再一记高音玻璃琶音（ling~）
+    s["shot_frost"] = _gain(_mix(
+        _mix(_noise(0.06, 0.14, release=0.05),
+             _boing(2400, 900, 0.06, 0.10, 0.125, vib_hz=30, vib_depth=0.05)),
+        _glass([2093, 2637, 3136], step=0.03, amp=0.11, tail=0.18)), 1.7)
+    # 电磁：交替高频脉冲（电流嗡鸣）+ 噼啪噪声
     _tesla = []
-    for i in range(7):
-        f = 700 + (i % 3) * 520 + _rnd.randint(-90, 90)
-        _tesla.extend(_pulse(f, 0.014, 0.13, 0.125, release=0.2))
-    s["shot_tesla"] = _mix(_tesla, _noise(0.10, 0.07, release=0.12))
-    # 投石：发射时的闷"咚"+ 一点木头质感
+    for i in range(9):
+        f = 1400 + ((i * 5) % 7) * 210 - (120 if i % 2 else 0)
+        _tesla.extend(_pulse(f, 0.012, 0.12, 0.125, release=0.2))
+    s["shot_tesla"] = _gain(_mix(_tesla, _noise(0.11, 0.09, release=0.10)), 3.2)
+    # 投石：弩臂弹开的 "boing"（明显和"放置"的闷响区分）
     s["shot_catapult"] = _mix(
-        _slide(260, 110, 0.10, 0.18, 0.5, release=0.35),
-        _noise(0.05, 0.08, release=0.06))
+        _boing(240, 1100, 0.16, 0.18, 0.5, vib_hz=34, vib_depth=0.22, release=0.55),
+        _noise(0.03, 0.08, release=0.05))
+    # 投石落地：闷响 + 碎石
+    s["shot_catapult_hit"] = _gain(_mix(
+        _boing(300, 80, 0.14, 0.20, 0.5, vib_hz=18, vib_depth=0.06, release=0.4),
+        _whoosh(0.12, 0.10, am_hz=40, bright=0.8)), 1.5)
     # 治疗：柔和的高音小铃铛（很轻）
-    s["shot_heal"] = _arp([1568, 2093], step=0.04, amp=0.08, duty=0.125, tail=0.10)
+    s["shot_heal"] = _gain(_glass([1568, 2093, 2637], step=0.04, amp=0.075, tail=0.14), 2.4)
 
     # 失败：下行三音
     s["lose"] = _arp([440, 349, 262, 196], step=0.10, amp=0.30, duty=0.5, tail=0.40)

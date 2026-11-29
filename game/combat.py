@@ -408,6 +408,7 @@ class Combat:
                 m.hp -= sh["dmg"]
                 m.hit_flash = 0.12
         self.blasts.append((bx, by, 0.45, 0.45))
+        self._sfx("shot_catapult_hit")
 
     def _collect_dead(self):
         alive = []
