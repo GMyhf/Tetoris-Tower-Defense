@@ -1116,35 +1116,28 @@ def draw_title(surf, t, diff_key="normal"):
 
 
 def draw_enrage(surf, life, total=2.2):
-    """本波超时：和 Boss 预警同一套横幅样式，只是换成暴走的红色主题。"""
+    """本波超时：一条小型提示条（比 Boss 预警低一档，不占满屏）。"""
     k = 1.0 - max(0.0, life) / total          # 0 -> 1
     fade = min(1.0, life / 0.45)              # 最后 0.45 秒淡出
-    w = C.WIDTH                # 铺满整屏，文字严格居中
-    top, height = 212, 150
-    # 出现时从上方滑入一点点，收尾时再滑出
-    slide = int(-26 * max(0.0, 1.0 - k * 8.0)) - int(22 * max(0.0, 1.0 - fade * 3.0))
-    band = pygame.Rect(0, top + slide, w, height)
+    w, height = 360, 62
+    cx = C.WIDTH // 2
+    top = 150
+    # 出现时往上滑入一点点
+    slide = int(14 * max(0.0, 1.0 - k * 7.0))
+    box = pygame.Rect(cx - w // 2, top + slide, w, height)
 
-    lay = pygame.Surface(band.size, pygame.SRCALPHA)
-    for y in range(height):
-        kk = 1.0 - abs(y - height / 2) / (height / 2)
-        pygame.draw.line(lay, (104, 10, 10, int(130 + 95 * kk)), (0, y), (w, y))
+    lay = pygame.Surface(box.size, pygame.SRCALPHA)
+    lay.fill((58, 8, 8, 205))
+    pygame.draw.rect(lay, (255, 96, 78, 210), lay.get_rect(), width=2, border_radius=10)
     lay.set_alpha(int(255 * fade))
-    surf.blit(lay, band.topleft)
+    surf.blit(lay, box.topleft)
 
-    # 上下滚动的警示斜纹（暴走是红橙，和 Boss 的黄色区分开）
-    _hazard_strip(surf, pygame.Rect(0, band.y, w, 12), k * 2.4,
-                  bg=(44, 4, 4), stripe=(255, 96, 70))
-    _hazard_strip(surf, pygame.Rect(0, band.bottom - 12, w, 12), k * 2.4,
-                  bg=(44, 4, 4), stripe=(255, 96, 70))
-
-    cx = w // 2
-    text_layer = pygame.Surface((w, height), pygame.SRCALPHA)
-    _glow_text(text_layer, "怪 物 暴 走", (cx, 54), 46, (255, 236, 236), (120, 0, 0))
-    _glow_text(text_layer, "本波时间耗尽 · 无视地形直冲核心", (cx, 110), 18,
-               (255, 190, 180), (90, 0, 0))
-    text_layer.set_alpha(int(255 * fade))
-    surf.blit(text_layer, band.topleft)
+    layer = pygame.Surface(box.size, pygame.SRCALPHA)
+    text(layer, "怪物暴走", (w // 2, 8), 24, (255, 236, 236), bold=True, align="center")
+    text(layer, "本波超时 · 怪物直冲核心", (w // 2, 38), 13, (255, 186, 176),
+         align="center")
+    layer.set_alpha(int(255 * fade))
+    surf.blit(layer, box.topleft)
 
 
 def draw_pause(surf, cursor):
