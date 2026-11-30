@@ -1,4 +1,4 @@
-﻿"""程序化音效（chiptune 风格）：不依赖任何外部音频文件。
+"""程序化音效（chiptune 风格）：不依赖任何外部音频文件。
 
 全部用 8-bit 音色的手段合成：
   · 脉冲波（可变占空比）+ 方波 + 噪声
@@ -12,6 +12,7 @@
 import array
 import io
 import math
+import os
 import random
 
 import pygame
@@ -380,6 +381,13 @@ def save_device(name):
         pass
 
 
+def _silenced():
+    """无头/测试环境：驱动是 dummy，或者显式设置了 TOWER_MUTE，就别出声。"""
+    if os.environ.get("TOWER_MUTE") == "1":
+        return True
+    return os.environ.get("SDL_AUDIODRIVER", "").lower() == "dummy"
+
+
 def list_devices():
     """列出可用的播放设备名。"""
     try:
@@ -397,6 +405,10 @@ def init(devicename=None):
     global _ready, _sounds, _device
     if _ready:
         return True
+    if _silenced():
+        # 测试环境：完全不碰 mixer，保证不会在别人的耳机里突然响起来
+        _ready = False
+        return False
     try:
         if devicename:
             pygame.mixer.init(frequency=SR, size=-16, channels=2, buffer=512,

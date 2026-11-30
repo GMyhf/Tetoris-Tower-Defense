@@ -1,5 +1,5 @@
-audio.init() = True
+audio.init() = False
 mixer = (44100, -16, 2)
-channels = 16
-sounds = 19
+channels = 8
+sounds = 0
 muted = False

@@ -409,6 +409,12 @@ def restart():
 def start(shuffle=False):
     """开始播放背景音乐。shuffle=True 时四首轮播（无尽模式）。"""
     global _started, _shuffle
+    # 没有初始化 mixer（无头/测试环境）就不播，避免测试时满屏音效
+    try:
+        if pygame.mixer.get_init() is None:
+            return
+    except Exception:
+        return
     if _started:
         set_shuffle(shuffle)
         return

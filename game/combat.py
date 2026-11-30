@@ -452,7 +452,7 @@ class Combat:
             if m.hp <= 0:
                 m.alive = False
                 self.kills += 1
-                self.gold_banked += int(C.MONSTER[m.kind]["gold"] * self.params["gold"])
+                # 击杀不给金币：金币只来自"清空一波"，逼玩家取舍而不是无脑刷怪
                 # 计分：大体型 / 高血量的怪给分更多
                 gained = int(m.max_hp * C.SCORE_KILL_RATE)
                 if gained > 0:
@@ -583,8 +583,10 @@ class Combat:
                 self._spawn(self.queue.pop())
 
         if not self.queue and not self.monsters:
-            self.gold_banked += int((C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave)
-                                   * self.params["gold"])
+            reward = C.WAVE_GOLD_BASE + C.WAVE_GOLD_STEP * self.wave
+            if self._is_boss_wave(self.wave):
+                reward = int(reward * C.BOSS_WAVE_GOLD_MULT)
+            self.gold_banked += int(reward * self.params["gold"])
             self.state = "cleared"
             self.score += C.SCORE_WAVE_RATE * self.wave
             self._sfx("clearwave")
