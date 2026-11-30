@@ -96,9 +96,68 @@ def rotate_cells(cells, clockwise=True):
     return _normalize(rot)
 
 
-def random_piece(rng: random.Random, star: int = 1) -> Piece:
-    """随机形状 + 随机朝向 + 随机类型（可指定初始星级）。"""
-    name = rng.choice(list(BASE.keys()))
+class ShapeBag:
+    """7-bag：每 7 次必定把 7 种形状各发一遍，不会长时间刷不到长条。"""
+
+    def __init__(self, rng, names=None):
+        self.rng = rng
+        self.names = list(names or BASE.keys())
+        self.bag = []
+
+    def next(self):
+        if not self.bag:
+            self.bag = self.names[:]
+            self.rng.shuffle(self.bag)
+        return self.bag.pop()
+
+    def reset(self):
+        self.bag = []
+
+
+class PityPicker:
+    """饥饿加权：某种越久没出现，权重越高（有上限，保持随机性）。"""
+
+    def __init__(self, rng, items, curve=1.5, boost=0.7, cap=30.0):
+        self.rng = rng
+        self.items = list(items)
+        self.miss = {i: 0 for i in self.items}
+        self.curve = curve
+        self.boost = boost
+        self.cap = cap
+
+    def weight(self, item):
+        return min(self.cap, 1.0 + self.boost * (self.miss[item] ** self.curve))
+
+    def next(self):
+        weights = [self.weight(i) for i in self.items]
+        total = sum(weights)
+        roll = self.rng.uniform(0, total)
+        acc = 0.0
+        pick = self.items[-1]
+        for i, w in zip(self.items, weights):
+            acc += w
+            if roll <= acc:
+                pick = i
+                break
+        for i in self.items:
+            self.miss[i] = 0 if i == pick else self.miss[i] + 1
+        return pick
+
+    def reset(self):
+        for i in self.items:
+            self.miss[i] = 0
+
+
+def random_piece(rng: random.Random, star: int = 1,
+                 shape_bag=None, kind_picker=None) -> Piece:
+    """随机形状 + 随机朝向 + 随机类型（可指定初始星级）。
+
+    shape_bag / kind_picker 传入时用保底机制，否则退回纯随机。
+    """
+    if shape_bag is not None:
+        name = shape_bag.next()
+    else:
+        name = rng.choice(list(BASE.keys()))
     cells = rng.choice(VARIANTS[name])
-    kind = rng.choice(KINDS)
+    kind = kind_picker.next() if kind_picker is not None else rng.choice(KINDS)
     return Piece(name, cells, kind, star=star)

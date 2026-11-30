@@ -70,6 +70,8 @@ class Game:
             pass
 
         self.rng = random.Random(seed)
+        self.shape_bag = pieces.ShapeBag(self.rng)      # 形状 7-bag
+        self.kind_picker = pieces.PityPicker(self.rng, pieces.KINDS)  # 类型饥饿加权
         self.diff_key = C.DEFAULT_DIFFICULTY
         self.endless = endless
         # 音量设置（音效 / 音乐分开）
@@ -154,7 +156,9 @@ class Game:
                 if roll <= acc:
                     star = s
                     break
-        p = pieces.random_piece(self.rng, star=star)
+        p = pieces.random_piece(self.rng, star=star,
+                                shape_bag=self.shape_bag,
+                                kind_picker=self.kind_picker)
         price = C.COST[p.kind] * C.SHOP_STAR_PRICE[min(star, len(C.SHOP_STAR_PRICE)) - 1]
         return {"piece": p, "cost": int(round(price / 5.0) * 5)}
 
@@ -632,6 +636,8 @@ class Game:
 
     def reset(self):
         self.end_handled = False
+        self.shape_bag.reset()
+        self.kind_picker.reset()
         key = self._best_key()
         if key and self.combat.score > self.best:
             self.best = self.combat.score
