@@ -96,10 +96,10 @@ ARMOR_RESIST = {
 WAVE_TOTAL = 20
 BOSS_WAVES = (10, 20)        # 第几波是 Boss 波
 BOSS_ESCORTS = 5             # Boss 波附带的小怪数量
-WAVE_BASE_COUNT = 8
-WAVE_COUNT_STEP = 5
-WAVE_HP_STEP = 0.44        # 每波线性加成
-WAVE_HP_QUAD = 0.125       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
+WAVE_BASE_COUNT = 12
+WAVE_COUNT_STEP = 6
+WAVE_HP_STEP = 0.38        # 每波线性加成
+WAVE_HP_QUAD = 0.105       # 二次项：后期涨得更快（场地变高、塔更多，曲线要更陡）
 WAVE_TIME_LIMIT = 45.0
 WAVE_GAP = 8.0               # 波次间隔秒数（每两波之间的准备时间）
 WAVE_FIRST_GAP = 12.0       # 开局准备时间（第一波之前的空档）
@@ -116,7 +116,7 @@ BOSS_SUMMON_CD = 4.5         # Boss 活着时每隔多久召一批小怪
 BOSS_SUMMON_COUNT = 3         # 每批几只
 BOSS_SLAM_CD = 6.0           # 每隔多久砸地（接触核心时）
 BOSS_SLAM_MULT = 2.2         # 砸地那一下的伤害倍率
-SPAWN_INTERVAL = 0.65        # 同波内出怪间隔（越小怪越密）
+SPAWN_INTERVAL = 0.32        # 同波内出怪间隔（越小怪越密，成批涌入）
 WAVE_GOLD_BASE = 40
 WAVE_GOLD_STEP = 10
 
@@ -127,10 +127,10 @@ WAVE_GOLD_STEP = 10
 #   · 伤害缓慢上涨，防止治疗塔无敌
 #   · 消行伤害倍率不设上限（否则"无尽"就失去意义），靠怪物血量增长来平衡
 ENDLESS = {
-    "hp_step": 0.50,         # 每波血量线性加成（商店能刷高星后火力涨得快）
-    "hp_quad": 0.028,        # 二次项
+    "hp_step": 0.42,         # 每波血量线性加成（商店能刷高星后火力涨得快）
+    "hp_quad": 0.022,        # 二次项
     "dmg_step": 0.045,       # 每波怪物伤害加成
-    "count_cap": 72,         # 同波怪物数量上限
+    "count_cap": 120,        # 同波怪物数量上限
     "boss_every": 10,        # 每 10 波一个 Boss
     "no_hp_cap": True,       # 消行倍率不封顶
 }

@@ -354,14 +354,27 @@ def _piece_unit(surf, cells, kind, star, mid_x, rot=0):
     if star > 1:
         # 星级牌子挂在"最右下那一格"的角上，保证永远落在块的内部
         bx_cell, by_cell = max(cells, key=lambda c: (c[1], c[0]))
-        label = get_font(13, True).render(str(star), True, (255, 232, 120))
-        chip = pygame.Rect(bx_cell * C.CELL + C.CELL - label.get_width() - 4,
-                           by_cell * C.CELL + C.CELL - label.get_height() - 1,
-                           label.get_width() + 4, label.get_height() + 1)
-        layer = pygame.Surface(chip.size, pygame.SRCALPHA)
-        layer.fill((20, 16, 8, 215))
-        surf.blit(layer, chip.topleft)
-        surf.blit(label, (chip.x + 2, chip.y))
+        chip_img = _star_chip(star)
+        surf.blit(chip_img,
+                  (bx_cell * C.CELL + C.CELL - chip_img.get_width() - 2,
+                   by_cell * C.CELL + C.CELL - chip_img.get_height() + 1))
+
+
+_star_cache = {}
+
+
+def _star_chip(star):
+    """星级小牌子：渲染一次后缓存（每帧给上百个方块重画文字太贵）。"""
+    got = _star_cache.get(star)
+    if got is not None:
+        return got
+    label = get_font(13, True).render(str(star), True, (255, 232, 120))
+    img = pygame.Surface((label.get_width() + 6, label.get_height() + 2),
+                         pygame.SRCALPHA)
+    img.fill((20, 16, 8, 215))
+    img.blit(label, (3, 0))
+    _star_cache[star] = img
+    return img
 
 
 def _groups(board):
