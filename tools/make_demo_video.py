@@ -126,45 +126,58 @@ def scene_title():
 
 
 def scene_build():
+    """买块 → 设列 → 空格落底（调用游戏自己的 hard_drop）。"""
     g = new_game(seed=5)
-    g.combat.skip_to(1, prep=6.0)
-    n = {"k": 0}
+    g.combat.skip_to(1, prep=10.0)
+    st = {"n": 0, "age": 0}
 
     def step(gg, i):
-        if i % 40 == 0 and n["k"] < 8:
-            if gg.piece is None and gg.choices:
-                gg.confirm_choice(n["k"] % 3)
-                if gg.piece is not None:
-                    p = gg.piece
-                    if n["k"] % 3 == 1:
-                        p.cells = pieces.rotate_cells(p.cells, True)
-                        p.rot = (p.rot + 1) % 4
-                    x = C.PLATFORM_X0 + (n["k"] * 3) % 9
-                    r = gg.board.simulate_landing(p.cells, x, 0, p.kind)
-                    if r["ok"]:
-                        p.x, p.y = r["x"], r["y"]
-                    n["k"] += 1
+        if gg.piece is None:
+            if gg.phase == "pick" and gg.choices and st["age"] <= 0:
+                gg.confirm_choice(st["n"] % 3)
+                st["n"] += 1
+        else:
+            st["age"] += 1
+            target = C.PLATFORM_X0 + ((st["n"] - 1) * 3) % 9
+            gg.piece.x = max(C.BUILD_X0,
+                             min(C.BUILD_X1 - gg.piece.width() + 1, target))
+            if st["age"] >= 10:
+                gg.hard_drop()
+                st["age"] = -6
 
-    run(g, 8, "买一块方块 → ↑ 旋转 → ← → 移动 → 空格落底",
+    run(g, 9, "买一块方块 → ↑ 旋转 → ← → 移动 → 空格落底",
         "每块方块自带一座塔：形状决定它占多大、放哪", step)
 
 
 def scene_clear():
     g = new_game(seed=6)
     g.combat.skip_to(2, prep=10.0)
-    for k in range(11):
-        place(g, "O", O_CELLS, "rifle", 4, C.PLATFORM_X0 + k, C.PLATFORM_ROW - 1)
-    for k in range(9):
-        place(g, "O", O_CELLS, "frost", 3, C.PLATFORM_X0 + k, C.PLATFORM_ROW - 3)
+    # O 是 2 格宽：从 14 开始每隔一格放，正好铺满 14~24，留出 25/26
+    for k in range(6):
+        place(g, "O", O_CELLS, "rifle", 4, C.PLATFORM_X0 + k * 2,
+              C.PLATFORM_ROW - 1)
+    for k in range(5):
+        place(g, "O", O_CELLS, "frost", 3, C.PLATFORM_X0 + k * 2,
+              C.PLATFORM_ROW - 3)
     g.combat.state = "wave"
     g.combat.wave = 2
+    dropped = {"done": False, "age": 0}
 
     def step(gg, i):
-        if i == int(2.0 * FPS) and gg.piece is None:
-            p = pieces.Piece("O", O_CELLS, "rifle", star=3)
-            p.x, p.y = C.PLATFORM_X0 + 11, C.PLATFORM_ROW - 4
+        # 第 2 秒放一个 O 方块，落到底完成整行
+        if not dropped["done"] and i == int(2.0 * FPS) and gg.piece is None:
+            # 只剩最右一列（x=26）的空缺，用一根竖着的 I 补上
+            p = pieces.Piece("I", pieces.rotate_cells(I_CELLS, True),
+                             "rifle", star=3)
+            p.x, p.y = C.BUILD_X1, C.PLATFORM_ROW - 9
             gg.piece = p
             gg.phase = "fall"
+            gg.piece_cost = 0
+            dropped["done"] = True
+        elif gg.piece is not None:
+            dropped["age"] += 1
+            if dropped["age"] >= 12:
+                gg.hard_drop()
 
     run(g, 8, "整行 13 格填满 → 消行 → 塔并入核心",
         "消掉的塔不会消失，而是搬进基地继续开火", step)
@@ -174,13 +187,20 @@ def scene_upgrade():
     g = new_game(seed=7)
     g.combat.skip_to(3, prep=10.0)
     place(g, "I", I_CELLS, "tesla", 2, C.PLATFORM_X0, C.PLATFORM_ROW - 1)
+    dropped = {"done": False, "age": 0}
 
     def step(gg, i):
-        if i == int(1.5 * FPS) and gg.piece is None:
+        if not dropped["done"] and i == int(1.5 * FPS) and gg.piece is None:
             p = pieces.Piece("I", I_CELLS, "tesla", star=1)
-            p.x, p.y = C.PLATFORM_X0, C.PLATFORM_ROW - 4
+            p.x, p.y = C.PLATFORM_X0, C.PLATFORM_ROW - 6
             gg.piece = p
             gg.phase = "fall"
+            gg.piece_cost = 0
+            dropped["done"] = True
+        elif gg.piece is not None:
+            dropped["age"] += 1
+            if dropped["age"] >= 10:
+                gg.hard_drop()
 
     run(g, 8, "同形状叠同形状 = 升级：max(2★, 1★) + 1 = 3★",
         "每升一星：伤害 ×1.35、冷却 ×0.85，上限 9 星", step)
@@ -311,15 +331,21 @@ def scene_endless():
         for x in xs:
             spawn_at(g, kind, x, 3000)
 
+    st = {"t": 0, "age": 0}
+
     def step(gg, i):
-        if i % 45 == 0 and gg.piece is None and gg.choices:
-            gg.confirm_choice(0)
-            if gg.piece is not None:
-                p = gg.piece
-                r = gg.board.simulate_landing(p.cells, C.PLATFORM_X0 + 10, 0,
-                                              p.kind)
-                if r["ok"]:
-                    p.x, p.y = r["x"], r["y"]
+        if gg.piece is None:
+            if gg.phase == "pick" and gg.choices and i >= st["t"]:
+                gg.confirm_choice(0)
+                st["t"] = i + 25
+                st["age"] = 0
+        else:
+            st["age"] += 1
+            col = C.PLATFORM_X0 + 4 + (st["age"] // 8) % 8
+            gg.piece.x = max(C.BUILD_X0,
+                             min(C.BUILD_X1 - gg.piece.width() + 1, col))
+            if st["age"] >= 10:
+                gg.hard_drop()
 
     run(g, 9, "无尽模式：波次无限、每 10 波一个 Boss、比最高分",
         "商店 10 波后卖 2★、20 波后卖 3★", step, plan=plan, hp=3000)
