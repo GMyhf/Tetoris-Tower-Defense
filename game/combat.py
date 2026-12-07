@@ -151,21 +151,38 @@ class Combat:
             return total
         return min(C.CLEAR_MULT_CAP, total)
 
+    @staticmethod
+    def unit_power(info):
+        """一块方块的火力 = 它的格数（四格方块算 4 座塔），全部由小人所在格轮流打出。
+
+        测试里手摆的单格塔没有 shape，按 1 座算。
+        """
+        shape = info.get("shape")
+        return len(shape) if shape else 1
+
     def absorb(self, info):
-        """消行时把那一行的塔吸进核心：不占格子，但继续输出。"""
+        """消行时把那一行的塔吸进核心：不占格子，但继续输出。
+
+        调用方只应传入「小人所在格」被消掉的那一块（见 main._resolve_lines），
+        一块按 unit_power 座塔并入。
+        """
         kind = info["kind"]
         star = info.get("star", 1)
+        n = self.unit_power(info)
         # 同类型同星级的合并成一"组"，count 表示叠加了几座塔：
         # 无尽模式后期可能有几百座塔进核心，逐个开火会卡死也会吵死。
         for t in self.core_turrets:
             if t["kind"] == kind and t["star"] == star:
-                t["count"] += 1
+                t["count"] += n
                 return
-        self.core_turrets.append({"kind": kind, "star": star, "count": 1,
+        self.core_turrets.append({"kind": kind, "star": star, "count": n,
                                   "cd": 0.0, "absorbed": True})
 
     def _tick_towers(self, dt):
         for (x, y), info in list(self.board.blocks.items()):
+            unit = info.get("unit")
+            if unit is not None and unit != (x, y):
+                continue                # 规则 4.5：每块只在小人所在格开火
             self._fire(info, x + 0.5, y + 0.5, dt)
 
         # 核心吸收的塔：从核心中心开火
@@ -189,6 +206,10 @@ class Combat:
         if info.get("absorbed"):
             dmg *= C.CORE_ABSORB_RATE      # 吸进核心后略微打折
             dmg *= info.get("count", 1)    # 合并组：N 座塔叠在一起算
+        else:
+            # 场上一块 = 格数座塔，由小人轮流打出：射速 ×格数，单发伤害不变。
+            # （不用「单发 ×格数」：那样狙击/电磁一发打穿一只小怪，溢出伤害全浪费）
+            cd /= self.unit_power(info)
         dmg *= self.damage_mult()          # 消行带来的全局伤害加成
 
         if info["kind"] == "heal":

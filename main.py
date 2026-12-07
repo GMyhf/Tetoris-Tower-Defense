@@ -327,7 +327,12 @@ class Game:
         cleared, rows = self.board.clear_rows()
         if not rows:
             return
-        for (_, _, info) in cleared:
+        for (x, y, info) in cleared:
+            # 只有「小人所在格」被消掉的那块才并入核心；
+            # 已失效的残块、以及小人不在这一行的块的其他格子，消掉就没了
+            unit = info.get("unit")
+            if info.get("dead") or (unit is not None and unit != (x, y)):
+                continue
             self.combat.absorb(info)
         self.combat.register_clears(rows)   # 累计消行次数 → 全局伤害倍率
         audio.play("clear")
