@@ -60,7 +60,7 @@ class Game:
         self.screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT))
         # 世界比窗口高：先画到这块大画布上，再按相机缩放贴到窗口
         self.world = pygame.Surface((C.WIDTH, C.WORLD_H))
-        pygame.display.set_caption("塔防俄罗斯方块 · 原型 v0.1")
+        pygame.display.set_caption("塔防俄罗斯方块")
         self.clock = pygame.time.Clock()
         pygame.key.set_repeat(170, 55)
         # 关掉文本输入：否则中文输入法会抢走按键（表现为"按了没反应/之后全失灵"）
